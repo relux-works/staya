@@ -17,6 +17,7 @@ from websockets.exceptions import ConnectionClosed
 
 from chain import STATE, observe, rpc
 import writers
+import discovery
 from authority import Refusal
 from protocol import (
     HOST,
@@ -94,6 +95,10 @@ async def publish(site, event, *, authenticate=True):
 
 
 def matches(event, query):
+    if event["kind"] == discovery.KIND and not discovery.filter_ok(query):
+        return False
+    if "#d" in query and tags(event, "d") != [["d", discovery.LABEL]]:
+        return False
     for field, key in (("ids", "id"), ("kinds", "kind"), ("authors", "pubkey")):
         if field in query and event[key] not in query[field]:
             return False
@@ -101,7 +106,11 @@ def matches(event, query):
 
 
 def valid_filter(query):
-    if not isinstance(query, dict) or set(query) - {"ids", "kinds", "authors", "since", "until", "limit"}:
+    if not isinstance(query, dict):
+        return False
+    if "#d" in query or (isinstance(query.get("kinds"), list) and discovery.KIND in query["kinds"]):
+        return bool(discovery.filter_ok(query))
+    if set(query) - {"ids", "kinds", "authors", "since", "until", "limit"}:
         return False
     for field in ("ids", "kinds", "authors"):
         if field in query and not isinstance(query[field], list):
@@ -115,6 +124,7 @@ def valid_filter(query):
 async def run(site):
     db = sqlite3.connect(STATE / site / "relay.sqlite")
     db.execute("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, created INTEGER, event BLOB)")
+    db.execute("CREATE TABLE IF NOT EXISTS manifests (author TEXT PRIMARY KEY, event BLOB)")
     db.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY)")
     db.execute(
         "CREATE TABLE IF NOT EXISTS admissions (id TEXT PRIMARY KEY, actor TEXT, height INTEGER, evidence BLOB)"
@@ -240,6 +250,19 @@ async def run(site):
                         for r in db.execute("SELECT event FROM notes ORDER BY created DESC, id")
                     ]
                     for query in rest:
+                        if discovery.filter_ok(query):
+                            row = db.execute(
+                                "SELECT event FROM manifests WHERE author=?", (query["authors"][0],)
+                            ).fetchone()
+                            if row:
+                                selected = json.loads(row[0])
+                                if (
+                                    signed(selected)
+                                    and selected["kind"] == discovery.KIND
+                                    and matches(selected, query)
+                                ):
+                                    found[selected["id"]] = selected
+                            continue
                         for event in [e for e in rows if matches(e, query)][: query.get("limit", 2048)]:
                             found[event["id"]] = event
                     readers[ws][arg] = rest
@@ -266,6 +289,23 @@ async def run(site):
                             auth, challenge = event["pubkey"], None
                     elif not auth or auth != event["pubkey"]:
                         reason = "auth-required: authenticate the author"
+                    elif event["kind"] == discovery.KIND:
+                        try:
+                            tip = await asyncio.to_thread(discovery.admit, site, event)
+                            if await asyncio.to_thread(rpc, site, "getbestblockhash") != tip:
+                                reason = "error: chain unavailable"
+                            else:
+                                reason = discovery.store(db, event)
+                        except Refusal as error:
+                            reason = (
+                                "error: chain unavailable"
+                                if error.status == 503
+                                else "restricted: invalid manifest selection"
+                            )
+                        except (KeyError, TypeError, ValueError, IndexError):
+                            reason = "restricted: invalid manifest selection"
+                        except (RuntimeError, OSError, sqlite3.Error, subprocess.TimeoutExpired):
+                            reason = "error: chain unavailable"
                     elif writers.personal(event) and site == "am":
                         reason = "restricted: membership required"
                     elif not eligible(site, event) or tags(event, "staya-scope") != [

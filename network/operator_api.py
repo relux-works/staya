@@ -22,6 +22,7 @@ import membership
 import member_journal
 import recovery
 import inclusion
+import discovery
 
 
 def run(site):
@@ -180,6 +181,10 @@ def run(site):
                 return self.reply(200, rescue.passport(site, route.removeprefix(base[:-1])))
             if not route.startswith(base):
                 return self.error(404, "SCOPE_UNKNOWN")
+            if route.startswith(base + "lab/discovery/"):
+                authority.require(self.path == route, "INVALID_REQUEST", 400)
+                selection, _ = discovery.resolve(site, route.removeprefix(base + "lab/discovery/"))
+                return self.reply(200, selection)
             if route.startswith(base + "lab/inclusion/"):
                 if route != self.path:
                     return self.error(400, "INVALID_REQUEST")

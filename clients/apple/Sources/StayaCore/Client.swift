@@ -130,7 +130,10 @@ public struct LabClient: Sendable {
     _ = try parseHex(nonce, count: 32)
     let tags = [["relay", site.relay], ["challenge", nonce]]
     let proof: Note
-    if let signer {
+    if let signer, note.kind == 30079 {
+      proof = try signer.discoverySignature(
+        kind: 22242, tags: tags, content: "", at: Int(Date().timeIntervalSince1970))
+    } else if let signer {
       proof = try signer.postSign(kind: 22242, tags: tags, content: "")
     } else {
       proof = try Note.signed(
@@ -140,7 +143,7 @@ public struct LabClient: Sendable {
     try await transmit("EVENT", note, ws)
   }
 
-  private func receive(_ socket: URLSessionWebSocketTask) async throws -> [Any] {
+  func receive(_ socket: URLSessionWebSocketTask) async throws -> [Any] {
     let frame = try await socket.receive()
     guard case .string(let text) = frame,
       let values = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [Any]

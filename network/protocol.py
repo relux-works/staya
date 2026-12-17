@@ -116,7 +116,8 @@ def signed(event):
         return False
     if any(type(event[k]) is not int or not 0 <= event[k] < 2**53 for k in ("kind", "created_at")):
         return False
-    if not isinstance(event["tags"], list) or len(event["tags"]) > 32 or len(event["content"]) > 4096:
+    limit = 65536 if event["kind"] == 30079 else 4096
+    if not isinstance(event["tags"], list) or len(event["tags"]) > 32 or len(event["content"]) > limit:
         return False
     if any(
         not isinstance(t, list)

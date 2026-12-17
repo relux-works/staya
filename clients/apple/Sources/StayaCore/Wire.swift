@@ -16,6 +16,8 @@ public enum IdentityError: Error, Equatable, Sendable, LocalizedError {
     case .invalid("TAG_RETIRED"): return "The holder has retired this tag."
     case .invalid("NAME_IN_USE"):
       return "This handle is already registered. Choose a different one."
+    case .invalid("NO_DISCOVERY_KEY"):
+      return "This name has no active Nostr manifest key."
     case .invalid("DEPOSIT_REQUIRED"):
       return "Enter the transaction ID of the exact test deposit."
     case .invalid("DEPOSIT_UNCONFIRMED"):

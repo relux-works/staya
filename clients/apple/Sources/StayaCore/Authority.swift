@@ -87,12 +87,15 @@ struct Publication: Codable, Sendable {
   let records: [SignedRecord]
   var detached: Wire?
   var members_head: Wire?
+  var nostr: String?
 
   func nameValue() throws -> Wire {
-    [
+    let base: Wire = [
       "link": ["v": 2, "c": "r", "ctrl": .text(try controller.field("payload").id())],
       "m": ["s": try manifest.field("payload").field("seq"), "h": .text(try manifest.id())],
     ]
+    if let nostr { return try base.adding(["nostr": .text(nostr)]) }
+    return base
   }
 }
 
@@ -123,6 +126,7 @@ struct Identity: Codable, Sendable {
   var scheduled = [Outpoint]()
   var records = [SignedRecord]()
   var openings: [String: PrivateOpening]?
+  var discover: Bool?
 
   init(handle: String, display: String, pet: Bool, organization: Bool = false) throws {
     let kind: ActorName = organization ? .organization : pet ? .pet : .person
@@ -278,6 +282,7 @@ struct Identity: Codable, Sendable {
     let manifest = try roleSign("seallink-manifest/2", fields: ["seq": seq, "sets": sets])
     return Publication(
       name: name, controller: controller, roles: roles, manifest: manifest, records: records,
-      detached: detached, members_head: membersHead)
+      detached: detached, members_head: membersHead,
+      nostr: discover == true ? try discoveryAuthor(revision + 1) : nil)
   }
 }

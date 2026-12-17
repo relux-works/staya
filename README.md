@@ -6,6 +6,8 @@ One reader, two communities, replaceable operators. Start with a neighborhood in
 
 ## Wallet and rescue pilot
 
+Both local relays can deliver an opt-in [SealLink manifest over Nostr](docs/publishing.md#discover-a-signed-manifest). The reader verifies the discovery key in the actual name transaction and checks the signed envelope received in kind 30079.
+
 Registration can use the lab sponsor or a [holder-paid regtest output](docs/identity-lab.md#paying-with-test-coins). The second path verifies a deposit at a new wallet address, signs the allocation locally and uses no sponsor payment. It remains limited to the private chain.
 
 Enter `staya/ivan` and `staya/rex` to request those exact public regtest names. A bare handle still selects the existing `id/staya-…` spelling. The [name rules](docs/identity-lab.md#choosing-a-name) explain shared uniqueness, old wallets and privacy.

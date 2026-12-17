@@ -121,15 +121,18 @@ def check_subject(p, identity):
 
 
 def publication_value(pub):
-    return {
+    result = {
         "link": {"v": 2, "c": "r", "ctrl": sl.object_id(pub["controller"]["payload"])},
         "m": {"h": sl.content_addr(pub["manifest"]), "s": pub["manifest"]["payload"]["seq"]},
     }
+    if "nostr" in pub:
+        result["nostr"] = hex64(pub["nostr"])
+    return result
 
 
 def certs(pub, *, check=False):
     """Rebuild the sparse tree independently of the native signer. No private bodies are accepted."""
-    fields(pub, ("name", "controller", "roles", "manifest", "records"), ("detached", "members_head"))
+    fields(pub, ("name", "controller", "roles", "manifest", "records"), ("detached", "members_head", "nostr"))
     name = actor_name(pub["name"])
     if check:
         check_envelope(pub["controller"], "seallink-controller-record/2")
@@ -140,6 +143,14 @@ def certs(pub, *, check=False):
     manifest = pub["manifest"]["payload"]
     check_subject(manifest, identity)
     kind = profile_kind(pub)
+    if "nostr" in pub:
+        from coincurve import PublicKeyXOnly
+
+        require(kind == PERSON, "PROFILE_MISMATCH")
+        try:
+            PublicKeyXOnly(bytes.fromhex(hex64(pub["nostr"])))
+        except ValueError:
+            raise Refusal("WIRE_KEY") from None
     if kind == ORGANIZATION:
         head = pub.get("members_head")
         require(isinstance(head, dict) and head.get("set_kind") == "members", "MANIFEST_MISMATCH")
@@ -171,6 +182,7 @@ def certs(pub, *, check=False):
         if transport:
             require(
                 kind == PERSON
+                and p.get("key_data") != pub.get("nostr")
                 and "body" not in rec
                 and "seal" not in p
                 and p["transport"] == "nostr"
