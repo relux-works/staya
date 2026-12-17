@@ -9,6 +9,17 @@ public enum IdentityError: Error, Equatable, Sendable, LocalizedError {
   case missing, conflict, corruptWallet, incorrectPassword, noConsent
   public var errorDescription: String? {
     switch self {
+    case .invalid("NAME_EXPIRED"): return "Registration expired. This profile is no longer active."
+    case .invalid("REGISTRATION_MISMATCH"):
+      return
+        "The current name belongs to a different registration. No contact is available for this tag."
+    case .invalid("TAG_RETIRED"): return "The holder has retired this tag."
+    case .invalid("NAME_IN_USE"):
+      return "This handle is already registered. Choose a different one."
+    case .invalid("OFFER_EXPIRED"):
+      return "The registration offer expired. Renew it before signing."
+    case .invalid("HANDOVER_PENDING"):
+      return "The previous holder still controls this profile. Wait for the handover to confirm."
     case .invalid(let text), .unavailable(let text): return text
     case .missing: return "The current proof is unavailable. Try the other operator."
     case .conflict: return "This name or revision is already in use."

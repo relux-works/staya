@@ -58,8 +58,12 @@ struct CollarView: View {
           try await
           (repair ? client.recover(tag, site: chosen) : client.passport(tag, site: chosen))
         if site == chosen && current == path { report = result }
-      } catch let problem as IdentityError { self.error = problem.localizedDescription } catch {
-        self.error = "Unable to verify this tag. Check the address or try the other operator."
+      } catch let problem as IdentityError {
+        if site == chosen && current == path { self.error = problem.localizedDescription }
+      } catch {
+        if site == chosen && current == path {
+          self.error = "Unable to verify this tag. Check the address or try the other operator."
+        }
       }
     }
   }

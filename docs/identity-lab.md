@@ -55,6 +55,8 @@ The reader recognizes only these additional lab paths on its two fixed loopback 
 
 Use the displayed registration transaction ID in its given order, a big-endian 4-byte output index and the actor's 32 bytes. Encode the 68-byte result and the optional instance independently with canonical unpadded base64url. The NDEF URI record uses HTTP prefix code 3 only within this loopback kit. The production profile requires HTTPS and the mainnet code. Never put a lab locator on an actual collar. A tag conveys no authority. The digital link describes profile management and establishes no physical ownership.
 
+A known expired name returns `NAME_EXPIRED` (410). After a new registration of the same spelling, the historical locator returns `REGISTRATION_MISMATCH` (409). Neither response offers a contact form. An earlier encrypted report stays addressed to its original actor. A retained signed note refers to its admitted block and includes the original actor identifier in the reader. New posting and delivery decisions use current evidence. The isolated name-reuse exercise covers both human and animal re-registration through real regtest transactions.
+
 ### Current relationship
 
 The human's profile section `org.staya.person/profile` commits the human label and separate public encryption and inbox-read keys. The pet's public `org.staya.pet/rescue` section commits the rescue-card body, public routes and SHA-256 digests of active instance IDs. `manager_refs` holds the subject-side statement payload IDs. `contact_ref` is SHA-256 of the JCS route array. Store only public routing data there. Public references may survive in earlier revisions.

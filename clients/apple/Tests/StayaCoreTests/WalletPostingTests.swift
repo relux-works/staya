@@ -47,9 +47,12 @@ func holderSignedPosts() async throws {
     try enabled.queuePost(
       "membership required", to: .am, mirror: false, archive: true, consent: true)
   }
-  let pending = try enabled.queuePost(
+  var prefs = enabled.reader
+  prefs.draft = "An unsigned draft"
+  let pending = try enabled.savingReader(prefs).queuePost(
     "A wallet walk / " + who, to: .ge, mirror: true, archive: true, consent: true)
   let shared = try #require(pending.queuedPost)
+  #expect(pending.reader.draft.isEmpty)
   try key.save(pending, to: file)
   #expect(shared.pubkey == firstKey)
   #expect(shared.taggedActor == user.ownerID)

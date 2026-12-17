@@ -22,7 +22,8 @@ extension Note {
   public var taggedActor: String? { (try? writerClaim())?.actor }
   public var authorLabel: String {
     if pubkey == Self.writer { return "Shared test author" }
-    return (try? writerClaim())?.name ?? "Unverified"
+    guard let claim = try? writerClaim() else { return "Unverified" }
+    return claim.name + " · " + String(claim.actor.prefix(12))
   }
 
   func writerClaim() throws -> WriterClaim? {
@@ -152,6 +153,7 @@ extension Household {
     if archive { tags.append(["staya-retain", "1", "archive"]) }
     var next = self
     next.queuedPost = try postSign(kind: 1, tags: tags, content: text)
+    next.reading?.draft = ""
     return next
   }
 }
@@ -215,9 +217,10 @@ extension LabClient {
     try book.observation.check(book.network, book.genesis)
     guard book.entries.count == 1, let assignment = book.entries.first?.assignment,
       assignment.scope == Site.ge.scope, assignment.operator == Site.ge.identity,
-      assignment.revision == 3,
+      assignment.community == Site.ge.community,
+      assignment.revision == Site.ge.assignmentRevision,
       assignment.relay == "wss://ge.example/relay", assignment.posting == "registered",
-      assignment.policy_sha256 == "1fcb3422608b8283f0195624b777acebc9fcee7c26d81abb0bbd834f9d232f4f"
+      assignment.policy_sha256 == Site.ge.policyDigest
     else { throw LabError.wrongSource }
     try await sendNote(note, to: .ge, proof: wallet)
     try await requirePublication(note, via: .ge)

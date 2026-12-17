@@ -23,6 +23,16 @@ On Mac run `sh build-mac.sh` from this directory. Open `../../build/StayaLab.app
 
 **Try it.** Read both neighborhoods. Filter to Vake or Arabkir. Open Copies on a mirrored event and hide one copy. Refresh a single paused source after resuming it. Compose a synthetic note, choose a separate destination and explicitly allow mirroring if desired. The destination defaults to no selection. Nothing goes to a public network. Local display filters and pending composition live in memory. After an ambiguous outcome keep the app open and reconcile the original signed ID. A repeated note with the same ID remains a single record.
 
+## Personal reading state
+
+Open a wallet to keep a personal reader. In Walks choose **Combined** and select the included rooms. Opening a single room is a temporary view. It preserves the combined selection and the other operator’s continuation. An empty combined selection and a failed source are displayed separately.
+
+The Copies menu saves a position in one room, hides one serving copy or blocks the author across both rooms. A personal block uses the actor ID across rotations. A shared test-writer block applies to every note by that fixture key. Use the corresponding jump button when the saved note is in the loaded pages. If a source changed, fetch older pages as needed to find the marker. Hidden notes remain excluded.
+
+The wallet stores its last view, room choices, opaque cursors, read markers, hides, blocks and local unsigned Vake draft in the same encrypted container. The caller revalidates the first page and reconstructs the prior range only under the same chain, scope, assignment, policy, operator and snapshot. An invalidated cursor reopens only that room. The app never forwards a cursor between origins. It does not cache feed bodies for offline authority. An unsigned draft does not carry consent to post, mirror or archive. Signing replaces it with the exact pending event. The shared demo view stays in memory.
+
+These behaviors follow [Staya §3](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/spec/03-clients.md) and [§11](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/spec/11-streams.md).
+
 ## Boundaries
 
 The [personal posting guide](../../docs/publishing.md) explains opt-in transport keys, destination checks, encrypted pending messages and historical admission evidence. With an unlocked account, the Walks tab signs only under its selected personal key. The [Archives tab](../../docs/archive-lab.md) can verify retained public packs through the other site.

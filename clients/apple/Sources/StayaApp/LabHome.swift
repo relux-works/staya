@@ -8,7 +8,9 @@ struct LabHome: View {
   @State private var home = WalletModel()
   var body: some View {
     TabView {
-      FeedView().id(home.family?.ownerID ?? "demonstration").tabItem {
+      FeedView(initial: home.family?.reader ?? ReaderState()).id(
+        home.family?.reader.partition ?? "demonstration"
+      ).tabItem {
         Label("Walks", systemImage: "leaf")
       }
       WalletView().tabItem { Label("Wallet", systemImage: "wallet.pass") }
@@ -246,6 +248,19 @@ final class WalletModel {
     guard let active else { return }
     do { try dataForExport(Data(contentsOf: active), as: "Staya-encrypted-backup.staya") } catch {
       report(error)
+    }
+  }
+
+  func remember(_ settings: ReaderState) {
+    guard !working, let active, let vault, let current = family,
+      current.reader.partition == settings.partition, current.reader != settings
+    else { return }
+    do {
+      let revised = try current.savingReader(settings)
+      try vault.save(revised, to: active)
+      family = revised
+    } catch {
+      notice = "Could not save reader changes. The draft limit is 4096 UTF-8 bytes."
     }
   }
 

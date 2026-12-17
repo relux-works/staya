@@ -42,12 +42,14 @@ public struct LabClient: Sendable {
     try directory.observation.check(directory.network, directory.genesis)
     guard directory.type == "staya-bootstrap/1", directory.entries.count == 1,
       let a = directory.entries.first?.assignment, a.scope == site.scope, a.room == "walks",
-      a.operator == site.identity, a.revision == (site == .ge ? 3 : 7),
+      a.operator == site.identity, a.revision == site.assignmentRevision,
+      a.community == site.community,
+      try Wire.object(["community": .text(a.community), "room": .text(a.room)]).id() == site.scope,
       a.posting == (site == .ge ? "registered" : "members"),
       a.service_base == "https://\(site.rawValue).example/staya/v1",
       a.relay == "wss://\(site.rawValue).example/relay",
       a.mirror_origins == (site == .ge ? [] : [Site.ge.scope]),
-      a.policy_sha256 == "1fcb3422608b8283f0195624b777acebc9fcee7c26d81abb0bbd834f9d232f4f"
+      a.policy_sha256 == site.policyDigest
     else {
       throw LabError.wrongSource
     }

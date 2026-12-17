@@ -42,7 +42,6 @@ struct SignedComposer: View {
   let family: Household
   let reader: Reader
   @Environment(WalletModel.self) private var wallet
-  @State private var text = ""
   @State private var mirror = false
   @State private var archive = false
   @State private var confirm = false
@@ -66,12 +65,22 @@ struct SignedComposer: View {
         Text(
           "Vake accepts registered authors. Arabkir requires separate membership for a direct post. No automatic forwarding."
         ).font(.caption)
-        TextField("Public note for Vake", text: $text, axis: .vertical).lineLimit(2...6)
+        TextField(
+          "Public note for Vake",
+          text: Binding(get: { reader.local.draft }, set: { reader.local.draft = $0 }),
+          axis: .vertical
+        ).lineLimit(2...6)
+        Text(
+          reader.local.draft.utf8.count > 4096
+            ? "Draft too long to save or send."
+            : "The wallet keeps drafts encrypted. Confirm delivery choices again after unlocking."
+        ).font(.caption)
         Toggle("Permit a copy in the Arabkir room", isOn: $mirror)
         Toggle("Permit public archive retention and backup", isOn: $archive)
         Button("Review and sign for Vake") { confirm = true }
           .disabled(
-            text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.utf8.count > 4096)
+            reader.local.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              || reader.local.draft.utf8.count > 4096)
       }
     }
     .disabled(wallet.working)
@@ -96,8 +105,8 @@ struct SignedComposer: View {
   }
 
   private func deliver(clear: Bool = false) {
-    wallet.sendPost(text, mirror: mirror, archive: archive, clear: clear) {
-      text = ""
+    wallet.sendPost(reader.local.draft, mirror: mirror, archive: archive, clear: clear) {
+      reader.local.draft = ""
       mirror = false
       archive = false
       await reader.refresh()

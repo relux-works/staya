@@ -134,9 +134,17 @@ def run(site):
                 self.wfile.write(code)
                 return
             if route.startswith("/lab/p/"):
-                authority.require(self.path == route, "INVALID_COLLAR", 400)
-                page = rescue.viewer(site, route)
-                self.send_response(200)
+                try:
+                    authority.require(self.path == route, "INVALID_COLLAR", 400)
+                    page = rescue.viewer(site, route)
+                    status = 200
+                except authority.Refusal as refused:
+                    page = rescue.unavailable(refused.code)
+                    status = refused.status
+                except (OSError, RuntimeError, subprocess.TimeoutExpired, sqlite3.Error):
+                    page = rescue.unavailable("SOURCE_UNAVAILABLE")
+                    status = 503
+                self.send_response(status)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(page)))
                 self.send_header(

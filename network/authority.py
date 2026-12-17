@@ -330,7 +330,9 @@ def alias_for(site, registration):
 
 def history(site, name):
     actor_name(name)
-    observed = rpc(site, "name_show", name)
+    # The ordinary RPC hides expired values. Request the status explicitly
+    # so a known expiry is distinguishable from an unavailable observer.
+    observed = rpc(site, "name_show", name, '{"allowExpired":true}')
     require(not observed.get("expired"), "NAME_EXPIRED", 410)
     with closing(database(site)) as db:
         current = db.execute(

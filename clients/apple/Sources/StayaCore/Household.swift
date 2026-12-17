@@ -134,6 +134,7 @@ public struct Household: Codable, Sendable {
   var incoming: IncomingTransfer?
   var transferReceipts: [Published.Receipt]?
   public internal(set) var queuedPost: Note?
+  var reading: ReaderState?
   let renewalCount: Int
   public var ownerName: String { owner.name }
   public var ownerDisplay: String { owner.display }

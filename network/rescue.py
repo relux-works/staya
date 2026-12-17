@@ -177,6 +177,23 @@ def passport(site, path):
     }
 
 
+def unavailable(code):
+    title, detail = {
+        "NAME_EXPIRED": ("Registration expired", "The previous profile is no longer active."),
+        "REGISTRATION_MISMATCH": (
+            "Different registration",
+            "The spelling now refers to a different profile.",
+        ),
+        "TAG_RETIRED": ("Retired collar", "This tag is no longer active."),
+        "INVALID_COLLAR": ("Invalid collar", "This is not a supported test locator."),
+    }.get(code, ("Current proof unavailable", "Try the other local operator or check again later."))
+    return (
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>Staya Lab</title><main><p>Staya · Regtest</p><h1>{title}</h1><p>{detail}</p>"
+        "<p>Contact delivery is disabled. No report or location was sent.</p></main></html>"
+    ).encode()
+
+
 def viewer(site, path):
     data = passport(site, path)
     subject, card = data["subject"], data["card"]

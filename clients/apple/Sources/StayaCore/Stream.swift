@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Site: String, CaseIterable, Identifiable, Sendable {
+public enum Site: String, CaseIterable, Identifiable, Sendable, Codable {
   case ge, am
   public var id: String { rawValue }
   public var title: String { self == .ge ? "Vake" : "Arabkir" }
@@ -45,7 +45,7 @@ public struct ChainObservation: Decodable, Sendable {
 struct Directory: Decodable {
   struct Entry: Decodable {
     struct Assignment: Decodable {
-      let scope, policy_sha256, room, relay, service_base, posting: String
+      let scope, policy_sha256, room, relay, service_base, posting, community: String
       let revision: Int
       let mirror_origins: [String]
       let `operator`: String
