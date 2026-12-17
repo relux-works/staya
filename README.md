@@ -53,6 +53,7 @@ Open `build/staya.html` in a browser. Try hiding the Vake copy of the shared pos
 |---|---|
 | What is implemented and what runs where? | [Reference architecture](docs/architecture.md) |
 | How are authority, retries and private data handled? | [Integration contracts](docs/contracts.md) |
+| What has the lab demonstrated and what does the upstream team still need to decide? | [SealLink integration report](docs/seallink-integration.md), [97-rule evidence index](docs/field-evidence.md) and [open decisions](UNRESOLVED_QUESTIONS.md) |
 | What can teams build in parallel? | [Milestones and acceptance](docs/delivery.md) |
 | How do the pieces connect? | [Architecture diagrams](diagrams/README.md) |
 | Which protocol bytes are used? | [Source lock](sources.json) and [fixture attribution](fixtures/LICENSE.md) |

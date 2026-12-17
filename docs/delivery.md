@@ -22,6 +22,8 @@ Start with the [published field scenarios](https://github.com/relux-works/staya-
 
 ## Current evidence
 
+The [integration report](seallink-integration.md) records the tested code, operator and SDK boundaries. The [field evidence index](field-evidence.md) distinguishes demonstrated behavior, partial coverage, upstream examples, the protected-action refusal and open work for each draft.2 rule.
+
 The [identity pilot](identity-lab.md) covers sponsored local registration, current bilateral manager selection, revocable tags, an anonymous contact path and public recovery with the first HTTP service offline. It consumes a separately locked SealLink 4A candidate. Keep independent deployment, production recovery custody and physical-device evidence separate.
 
 The offline viewer performs deterministic projection and destination planning. The [loopback lab](regtest.md) runs the M1 HTTP and WebSocket path in separate processes with a native consumer. It also demonstrates a subset of M5 on disposable Namecoin nodes. The relay mirror is one-way and explicitly opt-in. The native iOS app runs on a simulator. Neither independent administration nor current SealLink product authority is established. M2 through M5, a second independent live client and device distribution remain open.
