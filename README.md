@@ -4,6 +4,12 @@ One reader, two communities, replaceable operators. Start with a neighborhood in
 
 **Development preview.** Run the [local network](docs/regtest.md) with two HTTP operators, two Nostr relays, two Namecoin Core 28.0 regtest nodes and a [native Swift client](clients/apple/README.md) for macOS or iOS Simulator. Or open the offline viewer below. Both use the [Staya draft.2](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/spec/11-streams.md) public stream shapes. The network uses real signatures and disposable regtest registrations. Its shared test author and synthetic appointments carry no production authority.
 
+## Wallet and rescue pilot
+
+Register a person and a pet with separate local keys, confirm a second manager in another wallet and issue two independently revocable collar instances. Open an anonymous card through either operator, send one encrypted note, and verify recovery after the home HTTP service stops. [Wallet guide and trust boundaries](docs/identity-lab.md) · [Pinned verifier inputs](network/authority.lock.json).
+
+The Apple wallet signs ML-DSA-65 statements and regtest name transactions on the client. Operators verify the selected public proofs against mined names using a pinned SealLink 4A candidate. Everything runs locally. The feed demonstration still uses its own synthetic author. Keep real data and mainnet funds out of this pilot.
+
 ## Run the network
 
 Use an Apple Silicon Mac or x86_64 Linux with Python 3.13. Initial setup downloads pinned dependencies to `.temp/`. Subsequent runs can start offline. Use only disposable test notes.
@@ -40,6 +46,9 @@ Open `build/staya.html` in a browser. Try hiding the Vake copy of the shared pos
 The [technical portal](https://relux-works.github.io/staya-landing/spec/) serves the English specification. Application-specific changes go through [staya-spec](https://github.com/relux-works/staya-spec). Reusable wire, identity and authority changes go through [seallink-spec](https://github.com/relux-works/seallink-spec).
 
 ## Tools
+
+- `sh tools/check-identity.sh` runs native signature, encrypted storage and network checks on a separate pair of disposable nodes. It prints the local evidence directory. No graphical tests.
+- `.temp/network-env/bin/python3 -I network/proof_source.py` checks the downloaded SealLink source set against its SHA-256 lock and prints the path. Setup installs these inputs and pinned schema dependencies under `.temp/`.
 
 - `node tools/lab.mjs check` verifies the fixture digest, signed-event IDs, scope selection, expected ordered projections, interruption and retry examples. It writes a short report to stdout. The pinned specification runner verifies BIP-340 signatures. The offline viewer accepts only the exact prechecked corpus.
 - `node tools/lab.mjs build` runs the same checks and writes a portable standalone reader to `build/staya.html`. Generated HTML stays out of Git.

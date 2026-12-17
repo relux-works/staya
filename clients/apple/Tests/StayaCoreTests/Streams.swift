@@ -3,6 +3,24 @@ import Testing
 
 @testable import StayaCore
 
+// The network delegate refuses even a preserving redirect before the POST
+// body or proof can leave the chosen endpoint. No task is resumed here.
+@Test func directTransportOnly() async throws {
+  let net = LoopbackTransport.http
+  let guardrail = try #require(net.delegate as? LoopbackTransport)
+  let source = try #require(URL(string: "http://127.0.0.1:35760/staya/v1/lab/inbox"))
+  let response = try #require(
+    HTTPURLResponse(url: source, statusCode: 307, httpVersion: nil, headerFields: nil))
+  let task = net.dataTask(with: source)
+  defer { task.cancel() }
+  let other = try #require(URL(string: "https://other.example/inbox"))
+  let allowed = await guardrail.urlSession(
+    net, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: other))
+  #expect(allowed == nil)
+  #expect(net.configuration.urlCache == nil)
+  #expect(net.configuration.httpCookieStorage == nil)
+}
+
 // A native signature is tied to the original content, scope and issuer.
 @Test func signedContent() throws {
   let note = try Note.draft("Park / café 🐾", to: .ge, mirror: true)

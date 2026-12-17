@@ -16,6 +16,8 @@ One supervisor manages six children. Each operator has a separate HTTP process, 
 
 ## Bootstrap and lifecycle
 
+The [wallet pilot](identity-lab.md) adds separate holder-controlled names and signed profile records to the synthetic operator setup. The original service appointments and shared feed author retain fixture status. Network setup also installs and checks the pinned SealLink candidate. The isolated identity exercise uses `STAYA_LAB_BASE=35760`.
+
 On Apple Silicon or Linux x86_64 install Python 3.13 with venv support, curl, tar and shasum. Run from the repository root.
 
 ```sh

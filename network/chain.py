@@ -159,14 +159,17 @@ def bootstrap():
         print(site, obs["height"], obs["block_hash"], list(names), flush=True)
 
 
-def ensure_lease():
+def ensure_lease(ahead=0):
     # This laboratory mines on explicit commands only. Regtest lease length is 30 blocks.
     renewals = []
     for k in ("ge", "am", "writer"):
         x = rpc("ge", "name_show", name(k))
         if x["value"] != encode(pin(k)).decode():
             raise RuntimeError("refusing to replace an unrelated name")
-        if x["expires_in"] <= 6:
+        if x["expires_in"] <= 6 + ahead:
             renewals.append(rpc("ge", "name_update", name(k), x["value"]))
     if renewals:
         mine(1)
+        for txid in renewals:
+            if int(rpc("am", "getrawtransaction", txid, "true").get("confirmations", 0)) < 1:
+                raise RuntimeError("unconfirmed operator renewal")

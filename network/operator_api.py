@@ -1,4 +1,4 @@
-"""Read-only public HTTP operator with immutable, expiring local cursors."""
+"""Loopback HTTP operator for public streams and disposable identity experiments."""
 
 import asyncio
 import json
@@ -12,6 +12,11 @@ from urllib.parse import parse_qsl, urlsplit
 from chain import STATE, observe
 from protocol import HEX, HOST, GENESIS, assignment, encode, endpoint, public, scope, sha, tags, WRITER
 from relay import read_notes
+import authority
+import enrollment
+import rescue
+import sightings
+import retrieval
 
 
 def run(site):
@@ -42,19 +47,145 @@ def run(site):
         def error(self, status, reason):
             return self.reply(status, {"type": "staya-stream-error/1", "code": reason})
 
+        def do_POST(self):
+            try:
+                host = urlsplit(endpoint(site, "http")).netloc
+                origin = self.headers.get("Origin")
+                finder = self.path == base + "lab/sighting" and origin == "http://" + host
+                authority.require(
+                    self.headers.get("Host") == host
+                    and self.headers.get("X-Staya-Lab") == "regtest"
+                    and (finder or not origin),
+                    "LAB_ONLY",
+                    403,
+                )
+                authority.require(
+                    self.headers.get_content_type() == "application/json", "INVALID_REQUEST", 400
+                )
+                length = int(self.headers.get("Content-Length", "0"))
+                authority.require(0 < length <= 2 * 1024 * 1024, "WIRE_SIZE", 413)
+
+                def unique(pairs):
+                    obj = dict(pairs)
+                    authority.require(len(obj) == len(pairs), "WIRE_DUPLICATE", 400)
+                    return obj
+
+                raw = self.rfile.read(length)
+                req = json.loads(raw, object_pairs_hook=unique)
+                if self.path == base + "lab/sighting":
+                    return self.reply(200, sightings.receive(site, req))
+                if self.path == base + "lab/inbox":
+                    return self.reply(
+                        200, sightings.fetch(site, req, raw, self.headers.get("Authorization", ""))
+                    )
+                if self.path == base + "lab/recover":
+                    authority.fields(req, ("locator",))
+                    return self.reply(200, retrieval.recover(site, req["locator"]))
+                if self.path == base + "lab/fund" and site == "ge":
+                    return self.reply(200, enrollment.sponsor(req))
+                if self.path == base + "lab/status":
+                    return self.reply(200, enrollment.status(site, req))
+                if self.path == base + "lab/publish" and site == "ge":
+                    result = enrollment.publish(req)
+                    return self.reply(200, dict(result, mirrored=enrollment.replicate()))
+                if self.path == base + "lab/proofs" and site == "am":
+                    return self.reply(200, {"inserted": authority.collect(site, req)})
+                if self.path == base + "lab/sync" and site == "ge":
+                    return self.reply(200, {"mirrored": enrollment.replicate()})
+                return self.error(404, "UNKNOWN_OPERATION")
+            except authority.Refusal as exc:
+                return self.error(exc.status, exc.code)
+            except (ValueError, KeyError, TypeError, OverflowError, IndexError, RecursionError):
+                return self.error(400, "INVALID_REQUEST")
+            except (OSError, RuntimeError, subprocess.TimeoutExpired, sqlite3.Error):
+                return self.error(503, "SOURCE_UNAVAILABLE")
+
         def do_GET(self):
             try:
                 self.dispatch()
+            except authority.Refusal as exc:
+                self.error(exc.status, exc.code)
             except (BrokenPipeError, ConnectionResetError):
                 pass
-            except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired, sqlite3.Error):
+            except (
+                OSError,
+                ValueError,
+                RuntimeError,
+                KeyError,
+                TypeError,
+                subprocess.TimeoutExpired,
+                sqlite3.Error,
+            ):
                 self.error(503, "SOURCE_UNAVAILABLE")
 
         def dispatch(self):
             url = urlsplit(self.path)
             route = url.path
+            if route == "/lab/finder.mjs":
+                from pathlib import Path
+
+                code = Path(__file__).with_name("finder.mjs").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript")
+                self.send_header("Content-Length", str(len(code)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(code)
+                return
+            if route.startswith("/lab/p/"):
+                authority.require(self.path == route, "INVALID_COLLAR", 400)
+                page = rescue.viewer(site, route)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.end_headers()
+                self.wfile.write(page)
+                return
+            if route.startswith(base + "lab/p/"):
+                authority.require(self.path == route, "INVALID_COLLAR", 400)
+                return self.reply(200, rescue.passport(site, route.removeprefix(base[:-1])))
             if not route.startswith(base):
                 return self.error(404, "SCOPE_UNKNOWN")
+            if route.startswith(base + "lab/packet/"):
+                return self.reply(200, retrieval.packet(site, route.removeprefix(base + "lab/packet/")))
+            if route.startswith(base + "envelopes/"):
+                return self.reply(200, retrieval.content(site, typed=route.removeprefix(base + "envelopes/")))
+            if route.startswith(base + "objects/"):
+                data = retrieval.content(site, digest=route.removeprefix(base + "objects/"))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, immutable, max-age=86400")
+                self.send_header("X-Staya-Lab", "synthetic")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if route == base + "lab/offer":
+                return self.reply(
+                    200,
+                    dict(
+                        context,
+                        expires_at=int(time.time()) + 900,
+                        budget=enrollment.BUDGET,
+                        fee=enrollment.FEE,
+                        max_names=enrollment.MAX_BATCH,
+                        sponsorship="registration-only",
+                        reference=authority.REVISION,
+                    ),
+                )
+            if route.startswith(base + "lab/person/"):
+                name = authority.actor_name("id/staya-u-" + route.removeprefix(base + "lab/person/"))
+                subject = authority.Subject(site, name, authority.observe_view(site, [name]))
+                profile = subject.selected(authority.PERSON)
+                return self.reply(
+                    200, dict(subject.summary(), profile=profile["body"], publication=subject.publication)
+                )
             if route == base + "capabilities":
                 return self.reply(
                     200,
@@ -62,7 +193,13 @@ def run(site):
                         context,
                         version="0.1.0-draft.2",
                         classes=["operator"],
-                        operations=["bootstrap", "streams_scope", "archives_root"],
+                        operations=[
+                            "bootstrap",
+                            "streams_scope",
+                            "archives_root",
+                            "objects_digest",
+                            "envelopes_type_id",
+                        ],
                         proof_source="fixture+namecoin-regtest",
                     ),
                 )

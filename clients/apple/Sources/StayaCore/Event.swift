@@ -61,14 +61,22 @@ public struct Note: Codable, Identifiable, Sendable, Equatable {
   // Public regtest material shared by all demo clients. Never use for real accounts.
   static func signed(kind: Int, tags: [[String]], content: String, now: Int) throws -> Self {
     let demo = Array(SHA256.hash(data: Data("staya-regtest-public-v1/public-demo-writer".utf8)))
-    let hash = try digest(writer, now, kind, tags, content)
+    return try signed(
+      kind: kind, tags: tags, content: content, now: now, seed: demo, identity: writer)
+  }
+
+  static func signed(
+    kind: Int, tags: [[String]], content: String, now: Int, seed: [UInt8], identity: String
+  ) throws -> Self {
+    guard seed.count == 32 else { throw LabError.malformed }
+    let hash = try digest(identity, now, kind, tags, content)
     var author = [UInt8](repeating: 0, count: 32)
     var signature = [UInt8](repeating: 0, count: 64)
-    guard staya_demo_sign(demo, hash, &author, &signature) == 1, author.hex == writer else {
+    guard staya_demo_sign(seed, hash, &author, &signature) == 1, author.hex == identity else {
       throw LabError.signature
     }
     let note = Self(
-      id: hash.hex, pubkey: writer, created_at: now, kind: kind, tags: tags,
+      id: hash.hex, pubkey: identity, created_at: now, kind: kind, tags: tags,
       content: content, sig: signature.hex)
     try note.verify()
     return note

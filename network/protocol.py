@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -12,7 +13,9 @@ GENESIS = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206"
 SITES = {"ge": "Vake", "am": "Arabkir"}
 SOURCE = Path(__file__).resolve().parents[1]
 FIXTURE = json.loads((SOURCE / "fixtures/streams.json").read_bytes())
-BASE = 34760
+BASE = int(os.environ.get("STAYA_LAB_BASE", "34760"))
+if not 1024 <= BASE <= 65522:
+    raise ValueError("Use an unprivileged loopback port range.")
 HEX = re.compile("[a-f0-9]{64}")
 LAB_PREFIX = "staya-regtest-public-v1/"
 WRITER = "public-demo-writer"

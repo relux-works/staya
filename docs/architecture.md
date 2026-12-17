@@ -8,6 +8,8 @@ Three different identities participate in this flow. The pet retains a portable 
 
 The offline scenario concentrates on a public feed. Two synthetic operators serve a room with the same local slug. The client checks the pinned corpus, projects each eligible source, combines identical public events and retains the permitted origins. The [network development kit](regtest.md) exercises HTTP, opt-in mirror delivery, native signing and regtest commitments. Its authority inputs remain test-only.
 
+The [identity and rescue pilot](identity-lab.md) adds native Swift keys, sponsored registration, controller and manifest proofs against a pinned SealLink 4A candidate and a separate contact inbox. The Swift client checks selected records and delegates the chain view to a lab operator. The Rust and Kotlin components below describe the target architecture.
+
 ## System boundaries
 
 | Component | Owned state | Primary interface and failure boundary |

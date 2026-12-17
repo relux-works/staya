@@ -1,0 +1,359 @@
+"""Bounded test-coin sponsorship and idempotent publication of holder-signed changes."""
+
+import fcntl
+import json
+import sqlite3
+import time
+from contextlib import closing
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
+
+from coincurve import PublicKey
+
+import authority as auth
+from authority import actor_name, fields, hex64, require, sl
+from chain import STATE, ensure_lease, mine, observe, rpc
+from protocol import GENESIS, HOST, encode, endpoint, sha
+
+BUDGET = 20_000_000
+FEE = 200_000
+MAX_BATCH = 4
+
+
+def journal():
+    db = sqlite3.connect(STATE / "ge" / "enrollment.sqlite", timeout=10)
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS requests (op TEXT, phase TEXT, fingerprint TEXT, body BLOB, PRIMARY KEY(op,phase))"
+    )
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS rolls (prior TEXT PRIMARY KEY, name TEXT, txid TEXT, raw TEXT, packet BLOB)"
+    )
+    return db
+
+
+def cached(db, op, phase, request=None):
+    row = db.execute("SELECT fingerprint,body FROM requests WHERE op=? AND phase=?", (op, phase)).fetchone()
+    if not row:
+        return None
+    if request is not None:
+        require(row[0] == sha(encode(request)), "OPERATION_CONFLICT", 409)
+    return json.loads(row[1])
+
+
+def record(db, op, phase, request, data):
+    with db:
+        db.execute("INSERT INTO requests VALUES (?,?,?,?)", (op, phase, sha(encode(request)), encode(data)))
+
+
+def known(txid):
+    try:
+        return rpc("ge", "getrawtransaction", hex64(txid), "true")
+    except RuntimeError as err:
+        if "error code: -5\n" in str(err):
+            return None
+        raise
+
+
+def broadcast(raw):
+    parsed = sl.parse_raw_tx(bytes.fromhex(raw))
+    txid = parsed["txid"]
+    saved = known(txid)
+    if saved:
+        require(saved["hex"] == raw, "OPERATION_CONFLICT", 409)
+        return saved.get("confirmations", 0)
+    trial = rpc("ge", "testmempoolaccept", json.dumps([raw]))[0]
+    require(trial["txid"] == txid and trial.get("allowed"), "REGTEST_TX_REFUSED")
+    require(rpc("ge", "sendrawtransaction", raw) == txid, "CHAIN_MISMATCH")
+    return 0
+
+
+def available(name):
+    try:
+        return bool(
+            rpc("ge", "name_show", actor_name(name), json.dumps({"allowExpired": True})).get("expired")
+        )
+    except RuntimeError as err:
+        if "name never existed" in str(err):
+            return True
+        raise
+
+
+def sponsor(req):
+    fields(req, ("operation", "expires_at", "network", "genesis", "budget", "recipients"))
+    op = hex64(req["operation"])
+    require(req["network"] == auth.NETWORK and req["genesis"] == GENESIS, "CHAIN_MISMATCH")
+    require(req["budget"] == BUDGET and 1 <= len(req["recipients"]) <= MAX_BATCH, "FUNDING_LIMIT")
+    with (STATE / "mine.lock").open("a") as lock, closing(journal()) as db:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        prepared = cached(db, op, "fund", req)
+        if not prepared:
+            require(int(time.time()) < req["expires_at"] <= int(time.time()) + 1800, "OFFER_EXPIRED", 409)
+            require(
+                db.execute("SELECT count(*) FROM requests WHERE phase='fund'").fetchone()[0] < 64,
+                "SPONSOR_BUDGET_EXHAUSTED",
+                409,
+            )
+            observe("ge")
+            recipients = {}
+            outputs = []
+            for item in req["recipients"]:
+                fields(item, ("name", "pubkey", "actor"))
+                name = actor_name(item["name"])
+                require(name not in recipients and available(name), "NAME_IN_USE", 409)
+                raw = bytes.fromhex(item["pubkey"])
+                require(len(raw) == 33 and PublicKey(raw).format() == raw, "WIRE_KEY")
+                script = "0014" + sl.hash160(raw).hex()
+                require(script not in [r["program"] for r in recipients.values()], "DUPLICATE_ADDRESS")
+                descriptor = rpc("ge", "getdescriptorinfo", f"wpkh({raw.hex()})")["descriptor"]
+                address = rpc("ge", "deriveaddresses", descriptor)[0]
+                outputs.append({address: BUDGET / 100_000_000})
+                recipients[name] = {"program": script, "actor": hex64(item["actor"])}
+            before_issue(db, 16)
+            blank = rpc("ge", "createrawtransaction", "[]", json.dumps(outputs))
+            funded = rpc("ge", "fundrawtransaction", blank)
+            require(funded["fee"] <= 0.02, "FUNDING_LIMIT")
+            signed = rpc("ge", "signrawtransactionwithwallet", funded["hex"])
+            require(signed["complete"], "SPONSOR_UNAVAILABLE", 503)
+            tx = sl.parse_raw_tx(bytes.fromhex(signed["hex"]))
+            for entry in recipients.values():
+                matches = [out for out in tx["vout"] if out["script_pubkey"].hex() == entry["program"]]
+                require(len(matches) == 1 and matches[0]["value_sat"] == BUDGET, "FUNDING_LIMIT")
+                entry.update(txid=tx["txid"], vout=matches[0]["n"], value=BUDGET)
+            prepared = {"funding": recipients, "raw": signed["hex"]}
+            # Retain the precise transaction before any external effect.
+            record(db, op, "fund", req, prepared)
+        if broadcast(prepared["raw"]) == 0:
+            mine(1)
+        return {"operation": op, "network": auth.NETWORK, "genesis": GENESIS, "funding": prepared["funding"]}
+
+
+def parse_spend(raw, prev, expected_script=None):
+    require(isinstance(raw, str) and len(raw) <= 4096)
+    tx = sl.parse_raw_tx(bytes.fromhex(raw))
+    require(
+        tx["version"] == 0x7100 and tx["locktime"] == 0 and len(tx["vin"]) == len(tx["vout"]) == 1,
+        "WRONG_TEMPLATE",
+    )
+    vin, out = tx["vin"][0], tx["vout"][0]
+    require(
+        vin["prev_txid"] == prev["txid"]
+        and vin["prev_vout"] == prev["vout"]
+        and vin["sequence"] == 0xFFFFFFFD
+        and vin["script_sig"] == b"",
+        "WRONG_PREDECESSOR",
+    )
+    require(
+        len(vin["witness"]) == 2
+        and vin["witness"][0][-1:] == b"\x01"
+        and "0014" + sl.hash160(vin["witness"][1]).hex() == prev["program"],
+        "NAME_WRITER_UNVERIFIED",
+    )
+    sig, key = vin["witness"]
+    digest = sl.compute_bip143_sighash(tx, 0, b"\x76\xa9\x14" + sl.hash160(key) + b"\x88\xac", prev["value"])
+    try:
+        verified = len(key) == 33 and PublicKey(key).verify(sig[:-1], digest, hasher=None)
+    except ValueError:
+        verified = False
+    require(verified, "NAME_WRITER_UNVERIFIED")
+    require(out["value_sat"] == prev["value"] - FEE and out["value_sat"] >= 1_000_000, "FUNDING_LIMIT")
+    details = sl.parse_name_output_raw(out["script_pubkey"])
+    require(details and details["minimal_pushes"], "NAME_VALUE_INVALID")
+    program = details["trailing_script_pubkey"]
+    require(program.startswith("0014") and len(program) == 44, "NAME_WRITER_UNVERIFIED")
+    if expected_script is not None:
+        require(out["script_pubkey"] == expected_script, "NAME_VALUE_INVALID")
+    return {"txid": tx["txid"], "vout": 0, "program": program, "value": out["value_sat"]}, details
+
+
+def lease_steps(packet, previous, renewals):
+    # Preauthorized spends may change only the output key and bounded fee.
+    require(isinstance(renewals, list) and len(renewals) <= 8, "FUNDING_LIMIT")
+    value = sl.jcs_encode(auth.publication_value(packet["publication"]))
+    for raw in renewals:
+        out, details = parse_spend(raw, previous)
+        require(
+            details["op"] == "NAME_UPDATE"
+            and details["name_bytes"] == packet["name"].encode()
+            and details["value_bytes"] == value
+            and out["program"] != previous["program"],
+            "NAME_WRITER_UNVERIFIED",
+        )
+        yield {
+            "prior": previous["txid"],
+            "name": packet["name"],
+            "txid": out["txid"],
+            "raw": raw,
+            "packet": dict(packet, txid=out["txid"]),
+        }
+        previous = out
+
+
+def before_issue(db, ahead, skip=()):
+    ensure_lease(ahead=ahead + 1)
+    # The full plan is persisted before use. A crash between confirmation and
+    # indexing can therefore be recovered from the same signed bytes.
+    ready = []
+    for (name,) in db.execute("SELECT DISTINCT name FROM rolls"):
+        if name in skip:
+            continue
+        tip = rpc("ge", "name_show", name, '{"allowExpired":true}')
+        if tip.get("expired"):
+            continue
+        recovery = db.execute("SELECT packet FROM rolls WHERE txid=?", (tip["txid"],)).fetchone()
+        if recovery:
+            auth.collect("ge", json.loads(recovery[0]))
+        if tip["expires_in"] > ahead + 4:
+            continue
+        row = db.execute(
+            "SELECT raw,packet FROM rolls WHERE prior=? AND name=?", (tip["txid"], name)
+        ).fetchone()
+        if row:
+            ready.append(row)
+    if ready:
+        for raw, _ in ready:
+            broadcast(raw)
+        mine(1)
+        for _, data in ready:
+            auth.collect("ge", json.loads(data))
+
+
+def status(site, request):
+    fields(request, ("names",))
+    names = request["names"]
+    require(isinstance(names, list) and 1 <= len(names) <= MAX_BATCH)
+    response = {}
+    for name in names:
+        address = rpc(site, "name_show", actor_name(name), '{"allowExpired":true}')
+        require(not address["expired"], "NAME_EXPIRED", 410)
+        response[name] = {field: address[field] for field in ("txid", "height", "expires_in")}
+    return response
+
+
+def validate_changes(db, op, changes):
+    funded = (cached(db, op, "fund") or {}).get("funding", {})
+    commits = []
+    packets = []
+    rolls = []
+    names = set()
+    for change in changes:
+        fields(change, ("publication", "transaction"), ("commit", "renewals"))
+        pub = change["publication"]
+        value = auth.validate_publication(pub)
+        name = pub["name"]
+        require(name not in names, "NAME_IN_USE", 409)
+        names.add(name)
+        alias = name.encode()
+        actor = pub["controller"]["payload"]["actor_id"]
+        if "commit" in change:
+            require(name in funded and funded[name]["actor"] == actor, "WRONG_RECIPIENT")
+            require(available(name), "NAME_IN_USE", 409)
+            coin = funded[name]
+            out, body = parse_spend(change["commit"], coin)
+            require(body["op"] == "NAME_NEW" and out["program"] == coin["program"], "NAME_WRITER_UNVERIFIED")
+            final, details = parse_spend(change["transaction"], out)
+            require(
+                details["op"] == "NAME_FIRSTUPDATE" and final["program"] == out["program"],
+                "NAME_WRITER_UNVERIFIED",
+            )
+            salt = details["rand_bytes"]
+            require(len(salt) == 20 and body["hash20"] == sl.hash160(salt + alias).hex(), "BAD_COMMITMENT")
+            commits.append(change["commit"])
+            registration = final["txid"]
+        else:
+            existing, bundle = auth.history("ge", name)
+            require(existing["publication"]["controller"]["payload"]["actor_id"] == actor, "WRONG_RECIPIENT")
+            prev = existing["txid"]
+            old = sl.parse_raw_tx(bytes.fromhex(known(prev)["hex"]))["vout"][0]
+            parsed = sl.parse_name_output_raw(old["script_pubkey"])
+            old_program = parsed["trailing_script_pubkey"]
+            final, details = parse_spend(
+                change["transaction"], dict(txid=prev, vout=0, program=old_program, value=old["value_sat"])
+            )
+            require(
+                details["op"] == "NAME_UPDATE" and old_program != final["program"], "NAME_WRITER_UNVERIFIED"
+            )
+            old_pin = auth.publication_value(existing["publication"])
+            require(
+                old_pin == auth.publication_value(pub)
+                or pub["manifest"]["payload"]["seq"] > old_pin["m"]["s"],
+                "MANIFEST_ROLLBACK",
+            )
+            registration = existing["registration"]
+        require(details["name_bytes"] == alias and details["value_bytes"] == value, "NAME_VALUE_INVALID")
+        packet = dict(name=name, registration=registration, txid=final["txid"], publication=pub)
+        packets.append(packet)
+        rolls.extend(lease_steps(packet, final, change.get("renewals", [])))
+    require(set(funded) == {c["publication"]["name"] for c in changes if "commit" in c}, "WRONG_RECIPIENT")
+    return commits, packets, rolls
+
+
+def publish(req):
+    fields(req, ("operation", "changes"))
+    op = hex64(req["operation"])
+    changes = req["changes"]
+    require(1 <= len(changes) <= MAX_BATCH)
+    with (STATE / "mine.lock").open("a") as lock, closing(journal()) as db:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        done = cached(db, op, "done", req)
+        if done:
+            return done
+        observe("ge")
+        planned = cached(db, op, "plan", req)
+        if not planned:
+            commits, packets, rolls = validate_changes(db, op, changes)
+            planned = {"commits": commits, "packets": packets, "rolls": rolls}
+            record(db, op, "plan", req, planned)
+        if planned["commits"]:
+            before_issue(db, 14, {p["name"] for p in planned["packets"]})
+            confirmations = [broadcast(raw) for raw in planned["commits"]]
+            if min(confirmations) < 13:
+                mine(13 - min(confirmations))
+        else:
+            before_issue(db, 1, {p["name"] for p in planned["packets"]})
+        depths = [broadcast(c["transaction"]) for c in changes]
+        if min(depths) < 1:
+            mine(1)
+        ensure_lease()
+        for packet in planned["packets"]:
+            auth.collect("ge", packet)
+        with db:
+            for roll in planned.get("rolls", []):
+                db.execute(
+                    "INSERT OR REPLACE INTO rolls VALUES (?,?,?,?,?)",
+                    (roll["prior"], roll["name"], roll["txid"], roll["raw"], encode(roll["packet"])),
+                )
+        reply = {
+            "operation": op,
+            "names": [{k: i[k] for k in ("name", "registration", "txid")} for i in planned["packets"]],
+        }
+        record(db, op, "done", req, reply)
+        return reply
+
+
+def replicate():
+    """Copy confirmed public evidence over HTTP. A paused peer can catch up later."""
+    with closing(auth.database("ge")) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS mirrored (txid TEXT PRIMARY KEY)")
+        rows = db.execute(
+            "SELECT txid,packet FROM evidence WHERE txid NOT IN (SELECT txid FROM mirrored) ORDER BY height,txid"
+        ).fetchall()
+        for txid, packet in rows:
+            conn = HTTPConnection(HOST, urlsplit(endpoint("am", "http")).port, timeout=15)
+            try:
+                conn.request(
+                    "POST",
+                    "/staya/v1/lab/proofs",
+                    packet,
+                    {"Content-Type": "application/json", "X-Staya-Lab": "regtest"},
+                )
+                res = conn.getresponse()
+                res.read()
+                if res.status != 200:
+                    return False
+                with db:
+                    db.execute("INSERT OR IGNORE INTO mirrored VALUES (?)", (txid,))
+            except (OSError, RuntimeError):
+                return False
+            finally:
+                conn.close()
+    return True

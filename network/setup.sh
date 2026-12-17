@@ -5,8 +5,9 @@ umask 077
 cd "$(dirname "$0")/.."
 mkdir -p .temp
 python3.13 -I -m venv .temp/network-env
+source_root=$(.temp/network-env/bin/python3 -I -B network/proof_source.py --install)
 .temp/network-env/bin/python3 -I -m pip --disable-pip-version-check install \
-    --require-hashes --only-binary=:all: -r network/requirements.txt
+    --require-hashes --only-binary=:all: -r network/requirements.txt -r "$source_root/tools/requirements-ci.txt"
 
 if [ -n "${NAMECOIN_BIN:-}" ]; then
     test -x "$NAMECOIN_BIN/namecoind" && test -x "$NAMECOIN_BIN/namecoin-cli"

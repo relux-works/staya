@@ -1,0 +1,384 @@
+"""Bridge to the pinned SealLink v2 reference. Reads are rebuilt from a local node."""
+
+from __future__ import annotations
+import json
+import os
+import re
+import sqlite3
+import sys
+from contextlib import closing
+
+from chain import BIN, STATE, directory, rpc, rpc_port
+from proof_source import REVISION, verify
+from protocol import GENESIS, HEX, encode, sha
+
+REFERENCE = verify()
+os.environ["SEALLINK_ROOT"] = str(REFERENCE)
+sys.path.insert(0, str(REFERENCE / "tools"))
+import nc_rpc_adapter as adapter  # noqa: E402
+import seallink_ref as sl  # noqa: E402
+import seallink_verifier as sv  # noqa: E402
+
+NETWORK = "namecoin:regtest"
+NAME = re.compile(r"id/staya-[up]-[a-z0-9][a-z0-9-]{0,23}")
+PERSON = "org.staya.person/profile"
+RESCUE = "org.staya.pet/rescue"
+PRIVATE = {"org.staya.pet/care", "org.staya.person/receiving"}
+
+
+class Refusal(Exception):
+    def __init__(self, code, status=422):
+        super().__init__(code)
+        self.code = code
+        self.status = status
+
+
+def require(condition, code="WIRE_MEMBER", status=422):
+    if not condition:
+        raise Refusal(code, status)
+
+
+def fields(obj, required, allowed=()):
+    require(isinstance(obj, dict) and set(required) <= set(obj) <= set(required) | set(allowed))
+
+
+def hex64(value):
+    require(isinstance(value, str) and HEX.fullmatch(value))
+    return value
+
+
+def actor_name(value):
+    require(isinstance(value, str) and NAME.fullmatch(value), "NAME_VALUE_INVALID")
+    return value
+
+
+def verifier():
+    return sv.Tier1Verifier(
+        pinned_network=NETWORK, pinned_genesis=GENESIS, enabled_profiles=frozenset({"seallink_v2"})
+    )
+
+
+def observe_view(site, names):
+    def reader(k):
+        return adapter.make_cli_rpc(BIN, directory(k), rpc_port(k), regtest=True)
+
+    peer = "ge" if site == "am" else "am"
+    observer = adapter.ColdNamecoinObserver(
+        reader(site),
+        [(peer, reader(peer))],
+        network=NETWORK,
+        clock_mode="regtest_deterministic",
+        allow_local_clock_for_testing=True,
+    )
+    raw = observer.build_chain_view(extra_names=sorted(set(names)), retry_on_tip_change=1)
+    require(raw["network"] == NETWORK and raw["genesis"] == GENESIS, "CHAIN_MISMATCH")
+    return sv.ChainView(raw)
+
+
+def check_envelope(obj, expected):
+    ok, err = verifier().verify_v2_wire_bytes(sl.jcs_encode(obj), expected_type=expected)
+    if not ok:
+        raise Refusal(err)
+    payload = obj["payload"]
+    require(payload["network"] == NETWORK and payload["genesis"] == GENESIS, "CHAIN_MISMATCH")
+    return payload
+
+
+def check_subject(p, identity):
+    require(all(p.get(k) == v for k, v in identity.items()), "CONTROLLER_CONTINUITY_INVALID")
+
+
+def publication_value(pub):
+    return {
+        "link": {"v": 2, "c": "r", "ctrl": sl.object_id(pub["controller"]["payload"])},
+        "m": {"h": sl.content_addr(pub["manifest"]), "s": pub["manifest"]["payload"]["seq"]},
+    }
+
+
+def certs(pub, *, check=False):
+    """Rebuild the sparse tree independently of the native signer. No private bodies are accepted."""
+    fields(pub, ("name", "controller", "roles", "manifest", "records"), ("detached",))
+    name = actor_name(pub["name"])
+    if check:
+        check_envelope(pub["controller"], "seallink-controller-record/2")
+        check_envelope(pub["manifest"], "seallink-manifest/2")
+    cr = pub["controller"]["payload"]
+    identity = {k: cr[k] for k in ("network", "genesis", "actor_id", "controller_epoch")}
+    require(sl.object_id(pub["roles"]) == cr["role_policies_sha256"], "CONTROLLER_CONTINUITY_INVALID")
+    manifest = pub["manifest"]["payload"]
+    check_subject(manifest, identity)
+    require(manifest["role_policy_sha256"] == pub["roles"]["manifest"], "WIRE_SIGNATURE")
+    require(isinstance(pub["records"], list) and 1 <= len(pub["records"]) <= 32)
+    leaves, items = {}, {}
+    for rec in pub["records"]:
+        fields(rec, ("salt", "envelope"), ("body",))
+        env = rec["envelope"]
+        if check:
+            check_envelope(env, "seallink-statement/2")
+        p = env["payload"]
+        check_subject(p, identity)
+        require(p["role_policy_sha256"] == manifest["role_policy_sha256"], "WIRE_SIGNATURE")
+        s = p["subject"]
+        if p["statement_kind"] == "profile-section":
+            if s["section_kind"] in PRIVATE:
+                require(s["visibility"] == "private" and "body" not in rec and "locators" not in p)
+            else:
+                section = RESCUE if name.startswith("id/staya-p-") else PERSON
+                require(s["section_kind"] == section and s["visibility"] == "public" and "body" in rec)
+                require(p["body_sha256"] == sha(sl.jcs_encode(rec["body"])), "WIRE_VALUE")
+                from rescue import validate_body
+
+                validate_body(rec, name, identity)
+        else:
+            require(
+                p["statement_kind"] == "identity-link" and s["relation"] == "managed-by" and "body" not in rec
+            )
+        scope = sv.scope_key_v2(p)
+        key = "cert:" + scope
+        require(key not in items, "MANIFEST_MISMATCH")
+        leaf = dict(
+            identity,
+            salt=hex64(rec["salt"]),
+            scope_key=scope,
+            record_family="statement",
+            seq=p["seq"],
+            record_object_id=sl.object_id(p),
+            record_content_addr=sl.content_addr(env),
+        )
+        leaves[key] = sl.tagged_hash("seallink-cert-entry/2", sl.jcs_encode(leaf)).hex()
+        items[key] = (rec, leaf)
+    head = dict(
+        identity,
+        type="seallink-set-head/2",
+        set_kind="certs",
+        seq=manifest["seq"],
+        merkle_root=sl.smt_root(leaves),
+    )
+    require(
+        manifest["sets"]["certs"] == {"root_sha256": sl.object_id(head), "seq": head["seq"]},
+        "MANIFEST_MISMATCH",
+    )
+    return [
+        (rec, {"head": head, "entry": leaf, "proof": sl.smt_prove(leaves, key)})
+        for key, (rec, leaf) in items.items()
+    ]
+
+
+def validate_publication(pub):
+    certs(pub, check=True)
+    cr = pub["controller"]["payload"]
+    if "prev_ctrl_id" not in cr:
+        source = {
+            k: cr[k]
+            for k in (
+                "controller_policy_sha256",
+                "recovery_policy_sha256",
+                "network",
+                "genesis",
+                "genesis_nonce",
+                "created_at",
+            )
+        }
+        require(
+            sl.derive_actor_id_v2(source) == cr["actor_id"] and cr["controller_epoch"] == 1,
+            "CONTROLLER_CONTINUITY_INVALID",
+        )
+        require(cr["controller_policy_sha256"] == sl.object_id(pub["controller"]["policy"]), "WIRE_SIGNATURE")
+    return sl.jcs_encode(publication_value(pub))
+
+
+def database(site):
+    conn = sqlite3.connect(STATE / site / "identity.sqlite", timeout=10)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS evidence (txid TEXT PRIMARY KEY, name TEXT, actor TEXT, registration TEXT, height INTEGER, packet BLOB)"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS lookup_name ON evidence(name,height)")
+    conn.execute("CREATE INDEX IF NOT EXISTS lookup_registration ON evidence(registration)")
+    return conn
+
+
+def collect(site, packet):
+    """Index only signed public material pinned by a confirmed output in this site's own chain."""
+    fields(packet, ("txid", "name", "publication", "registration"))
+    pub = packet["publication"]
+    value = validate_publication(pub)
+    alias = actor_name(packet["name"])
+    registration = hex64(packet["registration"])
+    require(alias == pub["name"])
+    txid = hex64(packet["txid"])
+    raw = rpc(site, "getrawtransaction", txid, "true")
+    require(raw.get("confirmations", 0) >= 1, "CHAIN_DEPTH_INSUFFICIENT", 503)
+    script = bytes.fromhex(raw["vout"][0]["scriptPubKey"]["hex"])
+    parsed = sl.parse_name_output_raw(script)
+    require(
+        parsed
+        and parsed["op"] == ("NAME_FIRSTUPDATE" if txid == registration else "NAME_UPDATE")
+        and parsed.get("name_bytes") == alias.encode()
+        and parsed["value_bytes"] == value,
+        "NAME_VALUE_INVALID",
+    )
+    height = rpc(site, "getblockheader", raw["blockhash"])["height"]
+    actor = pub["controller"]["payload"]["actor_id"]
+    with closing(database(site)) as db, db:
+        if txid != registration:
+            require(
+                db.execute(
+                    "SELECT 1 FROM evidence WHERE name=? AND actor=? AND txid=?", (alias, actor, registration)
+                ).fetchone(),
+                "CONTROLLER_PROOF_UNAVAILABLE",
+                503,
+            )
+        data = encode(packet)
+        prior = db.execute("SELECT packet FROM evidence WHERE txid=?", (txid,)).fetchone()
+        if prior:
+            require(prior[0] == data, "EVIDENCE_CONFLICT", 409)
+            return False
+        db.execute(
+            "INSERT INTO evidence VALUES (?,?,?,?,?,?)", (txid, alias, actor, registration, height, data)
+        )
+    return True
+
+
+def alias_for(site, registration):
+    with closing(database(site)) as db:
+        row = db.execute(
+            "SELECT name FROM evidence WHERE txid=? AND registration=?", (registration, registration)
+        ).fetchone()
+    require(row, "CONTROLLER_PROOF_UNAVAILABLE", 503)
+    return row[0]
+
+
+def history(site, name):
+    actor_name(name)
+    observed = rpc(site, "name_show", name)
+    require(not observed.get("expired"), "NAME_EXPIRED", 410)
+    with closing(database(site)) as db:
+        current = db.execute(
+            "SELECT registration FROM evidence WHERE name=? AND txid=?", (name, observed["txid"])
+        ).fetchone()
+        require(current, "MANIFEST_UNAVAILABLE", 503)
+        packets = [
+            json.loads(x[0])
+            for x in db.execute(
+                "SELECT packet FROM evidence WHERE registration=? ORDER BY height,txid", current
+            )
+        ]
+    bundle = {
+        k: {}
+        for k in (
+            "controller_records",
+            "role_policy_maps",
+            "detached_proofs",
+            "manifests",
+            "credential_breaks",
+        )
+    }
+    active = None
+    for packet in packets:
+        pub = packet["publication"]
+        if packet["txid"] == observed["txid"]:
+            active = packet
+        ctrl = sl.object_id(pub["controller"]["payload"])
+        bundle["controller_records"][ctrl] = pub["controller"]
+        bundle["role_policy_maps"][sl.object_id(pub["roles"])] = pub["roles"]
+        bundle["manifests"][sl.content_addr(pub["manifest"])] = pub["manifest"]
+        if "detached" in pub:
+            bundle["detached_proofs"][ctrl] = pub["detached"]
+    require(active is not None, "MANIFEST_UNAVAILABLE", 503)
+    return active, bundle
+
+
+def checked(result):
+    if result.verdict != "ADMIT":
+        code = result.refusal_code or "CONTROLLER_PROOF_UNAVAILABLE"
+        raise Refusal(code, 503 if "UNAVAILABLE" in code else 422)
+    require(result.details.get("selection_status") == "current", "MANIFEST_MISMATCH")
+    return result.details
+
+
+class Subject:
+    def __init__(self, site, name, chain):
+        self.site = site
+        self.name = name
+        self.chain = chain
+        self.packet, self.bundle = history(site, name)
+        self.publication = self.packet["publication"]
+        self.actor = self.publication["controller"]["payload"]["actor_id"]
+        self.epoch = self.publication["controller"]["payload"]["controller_epoch"]
+        self.records = certs(self.publication)
+        self.verifier = verifier()
+        self.state, code = self.verifier.resolve_controller_v2(
+            name,
+            chain,
+            self.bundle,
+            expected_actor_id=self.actor,
+            expected_controller_epoch=self.epoch,
+            require_manifest=True,
+        )
+        if code:
+            raise Refusal(code, 503 if "UNAVAILABLE" in code else 422)
+        lineage = chain.get_name(name)
+        require(
+            lineage["registration"] == {"txid": self.packet["registration"], "vout": 0},
+            "REGISTRATION_MISMATCH",
+            409,
+        )
+        require(lineage["updates"][-1]["txid"] == self.packet["txid"], "MANIFEST_MISMATCH")
+
+    def find(self, *, section=None, peer=None, direction=None):
+        for rec, proof in self.records:
+            sub = rec["envelope"]["payload"]["subject"]
+            if section and sub.get("section_kind") == section:
+                return rec, proof
+            if peer and sub.get("peer_actor_id") == peer and sub.get("direction_role") == direction:
+                return rec, proof
+        raise Refusal("MANIFEST_MISMATCH")
+
+    def selected(self, section):
+        rec, proof = self.find(section=section)
+        checked(
+            self.verifier.verify_statement_v2(
+                rec["envelope"],
+                self.name,
+                self.chain,
+                self.bundle,
+                cert_proof=proof,
+                require_current_cert=True,
+            )
+        )
+        return rec
+
+    def relationship(self, manager):
+        subject, cert = self.find(peer=manager.actor, direction="subject")
+        reply, proof = manager.find(peer=self.actor, direction="manager")
+        args = {
+            "name": manager.name,
+            "proof_bundle": manager.bundle,
+            "statement": reply["envelope"],
+            "cert_proof": proof,
+        }
+        return checked(
+            self.verifier.verify_statement_v2(
+                subject["envelope"],
+                self.name,
+                self.chain,
+                self.bundle,
+                cert_proof=cert,
+                require_current_cert=True,
+                manager=args,
+            )
+        )
+
+    def summary(self):
+        return {
+            "name": self.name,
+            "actor": self.actor,
+            "epoch": self.epoch,
+            "registration": self.packet["registration"],
+            "txid": self.packet["txid"],
+            "revision": self.publication["manifest"]["payload"]["seq"],
+            "height": self.chain.tip_height,
+            "block": self.chain.tip_hash,
+            "source": self.site,
+            "reference": REVISION,
+        }

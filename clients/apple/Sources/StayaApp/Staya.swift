@@ -5,9 +5,9 @@ import SwiftUI
 struct StayaApplication: App {
   var body: some Scene {
     WindowGroup {
-      FeedView()
+      LabHome()
         #if os(macOS)
-          .frame(minWidth: 560, minHeight: 600)
+          .frame(minWidth: 600, minHeight: 640)
         #endif
     }
     #if os(macOS)

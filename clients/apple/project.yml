@@ -13,6 +13,8 @@ targets:
       - Sources/StayaApp
       - path: ThirdPartyNotices.txt
         buildPhase: resources
+      - path: .vendor/mldsa-native-2.1.0/LICENSE
+        buildPhase: resources
     dependencies:
       - package: StayaKit
         product: StayaCore

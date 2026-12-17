@@ -4,7 +4,7 @@ import fcntl
 import hashlib
 import json
 
-from chain import STATE, ensure_lease, mine, observe, rpc, wait_for
+from chain import STATE, mine, observe, rpc, wait_for
 from lab import page
 from protocol import GENESIS, eligible, encode, public, scope, sha, sign, signed, tags
 
@@ -66,7 +66,12 @@ def anchor(site):
     folder.mkdir(exist_ok=True)
     with (STATE / "mine.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        ensure_lease()
+        from contextlib import closing
+        from enrollment import journal, before_issue, replicate
+
+        with closing(journal()) as store:
+            before_issue(store, 1)
+        replicate()
         history = sorted(folder.glob("*.json"))
         previous = json.loads(history[-1].read_bytes()) if history else None
         if previous:

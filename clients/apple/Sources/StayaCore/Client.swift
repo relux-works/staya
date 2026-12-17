@@ -1,5 +1,23 @@
 import Foundation
 
+// An operator is selected explicitly. No credential, signed request or
+// finder message should follow an HTTP redirect to a different service.
+final class LoopbackTransport: NSObject, URLSessionTaskDelegate {
+  static let http = session(timeout: 60)
+  static func session(timeout: TimeInterval) -> URLSession {
+    let config = URLSessionConfiguration.ephemeral
+    config.urlCache = nil
+    config.httpCookieStorage = nil
+    config.urlCredentialStorage = nil
+    config.timeoutIntervalForRequest = timeout
+    return URLSession(configuration: config, delegate: LoopbackTransport(), delegateQueue: nil)
+  }
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+  ) async -> URLRequest? { nil }
+}
+
 public struct LabClient: Sendable {
   public init() {}
 
@@ -7,7 +25,7 @@ public struct LabClient: Sendable {
     let url = URL(string: "http://127.0.0.1:\(site.port)/staya/v1/" + path)!
     let request = URLRequest(
       url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
-    let (data, response) = try await URLSession.shared.data(for: request)
+    let (data, response) = try await LoopbackTransport.http.data(for: request)
     guard let http = response as? HTTPURLResponse, http.url == url,
       http.value(forHTTPHeaderField: "X-Staya-Lab") == "synthetic"
     else {
@@ -75,9 +93,7 @@ public struct LabClient: Sendable {
 
   public func publish(_ note: Note, to site: Site) async throws {
     try Item(event: note, origin_scope: site.scope).validate(for: site)
-    let config = URLSessionConfiguration.ephemeral
-    config.timeoutIntervalForRequest = 8
-    let session = URLSession(configuration: config)
+    let session = LoopbackTransport.session(timeout: 8)
     let ws = session.webSocketTask(with: URL(string: site.relay)!)
     ws.maximumMessageSize = 131072
     ws.resume()

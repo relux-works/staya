@@ -15,7 +15,10 @@ public enum Site: String, CaseIterable, Identifiable, Sendable {
       ? "fcb8fd137828e8148602124b711df0ca473db58d806c05ca4185eafc37c9a7e1"
       : "f847703b93f7e3ad0c1fc20e3b3782c8dffc30b79f3cf48dad1a3c960095f632"
   }
-  var port: Int { self == .ge ? 34760 : 34770 }
+  var port: Int {
+    let base = ProcessInfo.processInfo.environment["STAYA_LAB_BASE"] == "35760" ? 35760 : 34760
+    return base + (self == .ge ? 0 : 10)
+  }
   var relay: String { "ws://127.0.0.1:\(port+1)" }
 }
 
