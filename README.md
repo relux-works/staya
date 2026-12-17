@@ -12,6 +12,8 @@ Two holders can also [transfer control of a pet profile](docs/identity-lab.md#tr
 
 The wallet can [share a care sheet or synthetic payee instructions](docs/identity-lab.md#share-a-private-extract) as a file encrypted to one registered person. Check a retained copy against either operator. This direct presentation needs no grant. Payments and delegated reads are outside the pilot.
 
+Use the native Archives tab to [rebuild public history](docs/archive-lab.md) from either copy and export the verified set in event ID order. It reports the exact missing segments if a retained chain is incomplete.
+
 The Apple wallet signs ML-DSA-65 statements and regtest name transactions on the client. Operators verify the selected public proofs against mined names using a pinned SealLink 4A candidate. Everything runs locally. The feed demonstration still uses its own synthetic author. Keep real data and mainnet funds out of this pilot.
 
 ## Run the network
@@ -50,6 +52,8 @@ Open `build/staya.html` in a browser. Try hiding the Vake copy of the shared pos
 The [technical portal](https://relux-works.github.io/staya-landing/spec/) serves the English specification. Application-specific changes go through [staya-spec](https://github.com/relux-works/staya-spec). Reusable wire, identity and authority changes go through [seallink-spec](https://github.com/relux-works/seallink-spec).
 
 ## Tools
+
+- `network/staya anchor ge` mines a public regtest snapshot. `network/staya replicate ge` transfers the signed stream to the other local store. `network/staya rebuild ge --via am` verifies and writes the export under `.temp/regtest/am/rebuild/ge/`. Swap the site labels to reverse direction.
 
 - `sh tools/check-identity.sh` runs native signature, encrypted storage and network checks on a separate pair of disposable nodes. It prints the local evidence directory. No graphical tests.
 - The same driver runs `tools/check-opening.py` through a private pipe on synthetic data. The CLI replays a submitted extract against SealLink 4A and [the pinned Staya presentation schema](fixtures/direct-presentation.schema.json). It prints only the result. See the [local invocation](docs/identity-lab.md#reproducible-checks).

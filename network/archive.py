@@ -6,7 +6,7 @@ import json
 
 from chain import STATE, mine, observe, rpc, wait_for
 from lab import page
-from protocol import GENESIS, eligible, encode, public, scope, sha, sign, signed, tags
+from protocol import GENESIS, HEX, eligible, encode, public, scope, sha, sign, signed, tags
 
 
 def tree(ids):
@@ -20,9 +20,34 @@ def tree(ids):
 
 
 def verify_pack(site, pack):
+    base = {"events", "descriptor", "announcement"}
+    if set(pack) not in (base, base | {"txid", "block_hash"}):
+        raise ValueError("invalid archive fields")
     data = pack["events"]
     ids = [e["id"] for e in data]
     desc, notice = pack["descriptor"], pack["announcement"]
+    previous = "previous_announcement_id"
+    allowed = {
+        "type",
+        "network",
+        "genesis",
+        "scope",
+        "seq",
+        "event_count",
+        "archive_bytes",
+        "data_root",
+        "archive_sha256",
+    }
+    seq = desc.get("seq")
+    if (
+        type(seq) is not int
+        or not 1 <= seq < 1 << 53
+        or set(desc) != (allowed if seq == 1 else allowed | {previous})
+        or (seq > 1 and not HEX.fullmatch(desc[previous]))
+        or type(desc["event_count"]) is not int
+        or type(desc["archive_bytes"]) is not int
+    ):
+        raise ValueError("invalid archive descriptor")
     if not data or ids != sorted(set(ids)) or not all(eligible(site, e) for e in data):
         raise ValueError("invalid public batch")
     blob = b"".join(encode(e) + b"\n" for e in data)
@@ -43,6 +68,7 @@ def verify_pack(site, pack):
         not signed(notice)
         or notice["pubkey"] != public(site)
         or notice["kind"] != 1
+        or notice["id"] in ids
         or tags(notice, "staya-archive") != [["staya-archive", "1", sha(encode(desc))]]
     ):
         raise ValueError("invalid announcement")
@@ -51,6 +77,8 @@ def verify_pack(site, pack):
 
 def verify_mined(site, pack, observer="am"):
     payload = verify_pack(site, pack)
+    if not HEX.fullmatch(pack["txid"]) or not HEX.fullmatch(pack["block_hash"]):
+        raise ValueError("invalid archive receipt")
     tx = rpc(observer, "getrawtransaction", pack["txid"], "true")
     if tx.get("confirmations", 0) < 1 or tx["blockhash"] != pack["block_hash"]:
         raise ValueError("missing confirmed transaction")
@@ -59,6 +87,18 @@ def verify_mined(site, pack, observer="am"):
     if len(outputs) != 1 or outputs[0]["value"] != 0 or outputs[0]["scriptPubKey"]["hex"] != "6a26" + payload:
         raise ValueError("wrong SLSC commitment")
     return payload
+
+
+def chosen_notes(notes):
+    """A NIP-01 ID excludes signatures. Select the smallest signed variant."""
+    by_id = {}
+    for event in notes:
+        key = event["id"]
+        if not signed(event):
+            raise ValueError("unsigned archive event")
+        if key not in by_id or event["sig"] < by_id[key]["sig"]:
+            by_id[key] = event
+    return [by_id[k] for k in sorted(by_id)]
 
 
 def anchor(site):
@@ -73,6 +113,14 @@ def anchor(site):
             before_issue(store, 1)
         replicate()
         history = sorted(folder.glob("*.json"))
+        from recovery import MAX_SEGMENTS, check_prefix, directory, make_directory, publish_directory
+
+        if len(history) >= MAX_SEGMENTS:
+            raise ValueError("archive capacity")
+        if history or (STATE / site / "archive-head.json").exists():
+            # Detect gaps and an invalid predecessor before funding another anchor.
+            prior = directory(site, site)
+            check_prefix(prior["payload"], make_directory(site)["payload"])
         previous = json.loads(history[-1].read_bytes()) if history else None
         if previous:
             verify_mined(site, previous)
@@ -84,9 +132,7 @@ def anchor(site):
             if "next_cursor" not in result:
                 break
             result = page(site, cursor=result["next_cursor"], limit=100)
-        if len(notes) != len({n["id"] for n in notes}):
-            raise ValueError("duplicate ID")
-        events = sorted(notes, key=lambda n: n["id"])
+        events = chosen_notes(notes)
         blob = b"".join(encode(n) + b"\n" for n in events)
         desc = dict(
             type="staya-public-archive/1",
@@ -122,6 +168,7 @@ def anchor(site):
         ref = roots / (payload[12:] + ".json")
         ref.with_suffix(".part").write_bytes(encode(pack))
         ref.with_suffix(".part").replace(ref)
+        publish_directory(site)
         print(
             json.dumps(
                 dict(

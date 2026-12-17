@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, urlsplit
 
 from chain import STATE, observe
-from protocol import HEX, HOST, GENESIS, assignment, encode, endpoint, public, scope, sha, tags, WRITER
+from protocol import HOST, GENESIS, assignment, encode, endpoint, public, scope, sha, tags, WRITER
 from relay import read_notes
 import authority
 import enrollment
@@ -208,19 +208,12 @@ def run(site):
                         proof_source="fixture+namecoin-regtest",
                     ),
                 )
-            if route.startswith(base + "archives/"):
-                from archive import verify_mined
+            if route.startswith((base + "archives/", base + "lab/directories/", base + "lab/content/")):
+                from recovery import serve
 
-                root = route.removeprefix(base + "archives/")
-                if not HEX.fullmatch(root):
+                if self.path != route:
                     return self.error(400, "INVALID_REQUEST")
-                path = STATE / site / "roots" / (root + ".json")
-                if not path.exists():
-                    return self.error(404, "SCOPE_UNKNOWN")
-                pack = json.loads(path.read_bytes())
-                if verify_mined(site, pack, site)[12:] != root:
-                    return self.error(503, "SOURCE_UNAVAILABLE")
-                return self.reply(200, pack)
+                return serve(self, site, route.removeprefix(base))
             if route in (base + "bootstrap", base + "lab"):
                 if url.query:
                     return self.error(400, "INVALID_REQUEST")

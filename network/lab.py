@@ -191,13 +191,29 @@ def main():
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "action", choices=["run", "up", "down", "status", "pause", "resume", "worker", "check", "anchor"]
+        "action",
+        choices=[
+            "run",
+            "up",
+            "down",
+            "status",
+            "pause",
+            "resume",
+            "worker",
+            "check",
+            "anchor",
+            "replicate",
+            "rebuild",
+        ],
     )
     p.add_argument("site", choices=list(SITES), nargs="?")
     p.add_argument("role", choices=["relay", "http"], nargs="?")
+    p.add_argument("--via", choices=list(SITES))
     opts = p.parse_args()
-    if opts.action in ("pause", "resume", "worker") and not opts.site:
+    if opts.action in ("pause", "resume", "worker", "replicate", "rebuild") and not opts.site:
         p.error("site required")
+    if opts.via and opts.action != "rebuild":
+        p.error("--via applies to rebuild only")
     if opts.action == "worker":
         if opts.role == "relay":
             import relay
@@ -236,6 +252,10 @@ def main():
         from archive import anchor
 
         anchor(opts.site or "ge")
+    elif opts.action in ("replicate", "rebuild"):
+        from recovery import run as archive_command
+
+        archive_command(opts.action, opts.site, opts.via)
 
 
 if __name__ == "__main__":

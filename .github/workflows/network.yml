@@ -32,6 +32,11 @@ jobs:
           trap 'network/staya down' EXIT
           network/staya up
           network/staya check
+          network/staya replicate ge
+          network/staya replicate am
           network/staya down
           network/staya up
           network/staya status
+          network/staya pause ge
+          network/staya rebuild ge --via am
+          network/staya resume ge

@@ -4,6 +4,11 @@
   @testable import StayaCore
 
   func isolatedSite(_ site: Site, _ action: String) throws {
+    _ = try isolatedLab([action, site.rawValue])
+  }
+
+  @discardableResult
+  func isolatedLab(_ arguments: [String], status: Int32 = 0) throws -> String {
     let env = ProcessInfo.processInfo.environment
     guard env["STAYA_LAB_BASE"] == "35760", let engine = env["STAYA_LAB_PYTHON"],
       let state = env["STAYA_LAB_DIR"], state.contains("/.temp/identity.")
@@ -13,10 +18,14 @@
       URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .appendingPathComponent("../../../../network").standardizedFileURL
     process.executableURL = URL(fileURLWithPath: engine)
-    process.arguments = ["-I", "-B", "lab.py", action, site.rawValue]
+    process.arguments = ["-I", "-B", "lab.py"] + arguments
+    let output = Pipe()
+    process.standardOutput = output
     try process.run()
+    let data = output.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
-    if process.terminationStatus != 0 { throw LabError.unexpected }
+    guard process.terminationStatus == status else { throw LabError.unexpected }
+    return String(decoding: data, as: UTF8.self)
   }
 
   // The operator is paused before new proofs exist. Rebuild its index from a

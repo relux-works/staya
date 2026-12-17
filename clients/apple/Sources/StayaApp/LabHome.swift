@@ -11,6 +11,7 @@ struct LabHome: View {
       FeedView().tabItem { Label("Walks", systemImage: "leaf") }
       WalletView().tabItem { Label("Wallet", systemImage: "wallet.pass") }
       CollarView().tabItem { Label("Rescue", systemImage: "pawprint") }
+      ArchiveView().tabItem { Label("Archives", systemImage: "archivebox") }
     }
     .environment(home)
     .tint(Color(red: 0.12, green: 0.45, blue: 0.31))

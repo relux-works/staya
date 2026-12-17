@@ -201,7 +201,16 @@ def before_issue(db, ahead, skip=()):
             continue
         recovery = db.execute("SELECT packet FROM rolls WHERE txid=?", (tip["txid"],)).fetchone()
         if recovery:
-            auth.collect("ge", json.loads(recovery[0]))
+            # Only an interrupted local roll needs recovery. Rechecking every
+            # already indexed signature on each new block scales with all wallets.
+            with closing(auth.database("ge")) as evidence:
+                existing = evidence.execute(
+                    "SELECT packet FROM evidence WHERE txid=?", (tip["txid"],)
+                ).fetchone()
+            if existing:
+                require(existing[0] == recovery[0], "EVIDENCE_CONFLICT", 409)
+            else:
+                auth.collect("ge", json.loads(recovery[0]))
         if tip["expires_in"] > ahead + 4:
             continue
         row = db.execute(
