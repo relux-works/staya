@@ -1,4 +1,6 @@
-# Staya Lab · SwiftUI for iPhone Simulator and Mac
+# Staya Lab · SwiftUI for iPhone, Simulator and Mac
+
+Live operation requires the two local nodes and operators. A physical device has its own loopback interface. Use the [offline example and Namecoin verification guide](../../docs/regtest-reader.md) to include a signed public test history in a development build. Leave the sample out for the regular network client.
 
 The shared Swift package contains a native feed reader, the [encrypted regtest wallet and collar viewer](../../docs/identity-lab.md), an HTTP and WebSocket client, narrow C adapters to libsecp256k1 and mldsa-native and Swift Testing checks. Use a local [two-operator stack](../../docs/regtest.md). It talks only to the four loopback services. Test data only.
 

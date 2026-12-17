@@ -77,9 +77,14 @@ public struct LabClient: Sendable {
     }
     var items = prior?.items ?? []
     var ids = Set(items.map { $0.event.id })
+    var chain: RegtestHeaders?
     for item in page.items {
       try item.validate(for: site)
-      try await requirePublication(item.event, via: site)
+      if item.event.pubkey != Note.writer, chain == nil {
+        chain = try await RegtestHeaders.pair(
+          height: page.observation.height, block: page.observation.block_hash)
+      }
+      try await requirePublication(item.event, via: site, chain: chain)
       guard ids.insert(item.event.id).inserted else { throw LabError.stale }
       if let last = items.last?.event {
         guard

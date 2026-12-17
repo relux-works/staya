@@ -38,7 +38,7 @@ The signed `staya-lab-archive-head/1` payload commits the scope, publisher, oper
 | `lab/content/{root}/announcement` | The signed kind 1 announcement |
 | `lab/content/{root}/receipt` | Transaction ID, block hash, height, zero-based position, root and chain binding |
 
-The full-node reader verifies the independently observed block, transaction and exact standalone SLSC output. Reorganization or incompatible observations interrupt reconstruction. The native reader relies on the serving operator for chain observation, verifies signatures and both trees itself, and checks the hashes of all four representations. It derives the same set digest using an independent recursive Merkle implementation. The CLI and app keep the lexicographically smallest signature among the valid presented variants of one event ID.
+The full-node reader verifies the independently observed block, transaction and exact standalone SLSC output. Reorganization or incompatible observations interrupt reconstruction. The [native reader](regtest-reader.md) also requests headers directly from both local nodes and checks each transaction path and SLSC output. It verifies signatures and both archive trees, checks the hashes of all four representations and derives the same set digest using an independent recursive Merkle implementation. The CLI and app keep the lexicographically smallest signature among the valid presented variants of one event ID.
 
 ## Regression exercise
 

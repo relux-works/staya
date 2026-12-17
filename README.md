@@ -6,6 +6,8 @@ One reader, two communities, replaceable operators. Start with a neighborhood in
 
 ## Wallet and rescue pilot
 
+The [Swift light reader](docs/regtest-reader.md) checks public transaction inclusion against headers fetched directly from both local Namecoin peers. An optional, read-only iPhone sample replays two name operations and two public archives offline.
+
 Register a person and a pet with separate local keys, confirm a second manager in another wallet and issue two independently revocable collar instances. Open an anonymous card through either operator, send one encrypted note, and verify recovery after the home HTTP service stops. [Wallet guide and trust boundaries](docs/identity-lab.md) · [Pinned verifier inputs](network/authority.lock.json).
 
 Two holders can also [transfer control of a pet profile](docs/identity-lab.md#transfer-control-between-wallets) using separate encrypted wallets. The original registration, actor and active tags survive the change. New control and recovery keys take effect together.
@@ -69,6 +71,7 @@ The [technical portal](https://relux-works.github.io/staya-landing/spec/) serves
 - `sh network/setup-swarm.sh` installs optional libtorrent after the regular setup. `network/staya swarm ge --via am` verifies a replicated public file and tests HTTP, WebSeed and peer-only transfers. `.temp/regtest/<observer>/swarm/` retains the verified file and v2 metainfo. See [public distribution](docs/distribution.md) for manifest transfers, bounded seeding and Swift checks.
 
 - `sh tools/check-identity.sh` runs native signature, encrypted storage and network checks on a separate pair of disposable nodes. It prints the local evidence directory. No graphical tests.
+- `sh tools/check-identity.sh --example` creates and verifies a fresh offline iPhone example. Only the printed `.temp/identity.verify.*/StayaSample.json` goes into the optional signed app resource. The command stops both sample nodes before replay.
 - The same driver runs `tools/check-opening.py` through a private pipe on synthetic data. The CLI replays a submitted extract against SealLink 4A and [the pinned Staya presentation schema](fixtures/direct-presentation.schema.json). It prints only the result. See the [local invocation](docs/identity-lab.md#reproducible-checks).
 - `.temp/network-env/bin/python3 -I network/proof_source.py` checks the downloaded SealLink source set against its SHA-256 lock and prints the path. Setup installs these inputs and pinned schema dependencies under `.temp/`.
 

@@ -1,6 +1,11 @@
 #!/bin/sh
 # Isolated Swift Testing and public-network acceptance run. No graphical tests.
 set -eu
+case "$#-${1:-}" in
+    0-) example=0 ;;
+    1---example) example=1 ;;
+    *) echo "Usage: sh tools/check-identity.sh [--example]" >&2; exit 2 ;;
+esac
 umask 077
 cd "$(dirname "$0")/.."
 repo=$(pwd -P)
@@ -38,6 +43,17 @@ cd "$root/work/clients/apple"
 sh prepare.sh
 trap 'lab down' EXIT
 lab up
+if [ "$example" = 1 ]; then
+    if ! swift test --scratch-path "$root/swift" --jobs 4 --no-parallel \
+        -Xswiftc -DSTAYA_FIELD_EXAMPLE --filter publicFieldExample >"$root/swift.log" 2>&1; then
+        tail -30 "$root/swift.log"
+        exit 1
+    fi
+    grep 'Offline public record' "$root/swift.log"
+    test -s "$root/StayaSample.json"
+    echo "Sample: $root/StayaSample.json"
+    exit 0
+fi
 export STAYA_FAMILY=1 STAYA_RECOVERY=1 STAYA_WALLET=1 STAYA_NETWORK=1 STAYA_SIGHTING=1 STAYA_WEBCRYPTO=1 STAYA_DIRECT=1
 export STAYA_POSTING=1
 export STAYA_CONTINUITY=1

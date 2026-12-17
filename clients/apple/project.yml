@@ -13,6 +13,9 @@ targets:
       - Sources/StayaApp
       - path: ThirdPartyNotices.txt
         buildPhase: resources
+      - path: .vendor/StayaSample.json
+        optional: true
+        buildPhase: resources
       - path: .vendor/mldsa-native-2.1.0/LICENSE
         buildPhase: resources
     dependencies:

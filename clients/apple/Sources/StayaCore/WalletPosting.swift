@@ -196,12 +196,21 @@ extension LabClient {
     } catch IdentityError.invalid("PROOF_UNAVAILABLE") { return nil }
   }
 
-  func requirePublication(_ note: Note, via site: Site) async throws {
+  func requirePublication(_ note: Note, via site: Site, chain: RegtestHeaders? = nil) async throws {
     if note.pubkey != Note.writer {
       guard let proof = try await publicationProof(note.id, via: site) else {
         throw IdentityError.missing
       }
       try proof.check(note)
+      if let chain {
+        let tx = try await WalletNetwork().inclusion(proof.packet.txid, site: site)
+        guard let height = proof.receipt["height"]?.integer, tx.height <= height,
+          try chain.block(height) == proof.receipt["block_hash"]?.string
+        else { throw LightError.tip }
+        try chain.name(
+          tx, publicData: proof.packet.publication, txid: proof.packet.txid,
+          registration: proof.packet.txid == proof.packet.registration)
+      }
     }
   }
 

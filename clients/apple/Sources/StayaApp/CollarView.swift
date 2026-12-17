@@ -114,8 +114,9 @@ struct CollarView: View {
             if report.managers.isEmpty { Text("No verified contact route.") }
             Text("Revision \(report.revision) · epoch \(report.epoch) · block \(report.height)")
               .font(.caption)
-            Text("Regtest only · operator-observed chain · locally checked ML-DSA-65").font(
-              .caption)
+            Text("Regtest · local signature and inclusion checks · operator reports name status")
+              .font(
+                .caption)
             Text(report.actorID).font(.caption.monospaced()).textSelection(.enabled)
             if let tag = try? Collar(locator: path), let url = URL(string: tag.url(site)) {
               Link("Open public viewer", destination: url)

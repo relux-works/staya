@@ -214,6 +214,11 @@ extension WalletNetwork {
   public func passport(_ ticket: Collar, site: Site) async throws -> Passport {
     let value: Passport = try await call(String(ticket.path.dropFirst(5)), site: site)
     try value.verify(ticket: ticket, site: site)
+    let headers = try await RegtestHeaders.pair(height: value.height, block: value.blockHash)
+    let proof = try await inclusion(value.subject.txid, site: site)
+    try headers.name(
+      proof, publicData: value.publication, txid: value.subject.txid,
+      registration: value.subject.txid == ticket.registration)
     return value
   }
 }

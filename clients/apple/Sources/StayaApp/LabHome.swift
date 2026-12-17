@@ -8,6 +8,9 @@ struct LabHome: View {
   @State private var home = WalletModel()
   var body: some View {
     TabView {
+      if let file = Bundle.main.url(forResource: "StayaSample", withExtension: "json") {
+        ExampleView(file: file).tabItem { Label("Offline", systemImage: "checkmark.seal") }
+      }
       FeedView(initial: home.family?.reader ?? ReaderState()).id(
         home.family?.reader.partition ?? "demonstration"
       ).tabItem {

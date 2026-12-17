@@ -230,6 +230,8 @@ public struct ArchiveReader: Sendable {
   {
     let start = try await index(publisher, via: via)
     let payload = start.directory.payload
+    let chain = try await RegtestHeaders.pair(
+      height: start.observation.height, block: start.observation.block_hash)
     var notes = [String: Note]()
     var gaps = [Int]()
     var previous: String?
@@ -243,8 +245,12 @@ public struct ArchiveReader: Sendable {
         let pack = try JSONDecoder().decode(ArchivePack.self, from: data)
         guard try archiveBytes(pack) == data else { throw LabError.malformed }
         try row.verify(pack, origin: publisher, previous: previous)
+        let proof = try await WalletNetwork().inclusion(row.receipt.txid, site: via)
+        try chain.archive(proof, entry: row)
         for note in pack.events {
-          if notes[note.id] == nil { try await LabClient().requirePublication(note, via: via) }
+          if notes[note.id] == nil {
+            try await LabClient().requirePublication(note, via: via, chain: chain)
+          }
           if let old = notes[note.id], old.sig <= note.sig { continue }
           notes[note.id] = note
         }

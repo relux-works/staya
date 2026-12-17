@@ -16,7 +16,7 @@ struct ArchiveView: View {
       List {
         Section("Signed public history") {
           Text(
-            "Rebuild a room from confirmed packs. Later live posts are separate. The selected operator checks its local regtest node."
+            "Rebuild a room from confirmed packs. This device verifies each anchor against headers from both local Namecoin nodes. Later posts are separate."
           )
           .font(.callout).foregroundStyle(.secondary)
           Picker("Publisher", selection: $source) {

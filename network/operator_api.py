@@ -21,6 +21,7 @@ import writers
 import membership
 import member_journal
 import recovery
+import inclusion
 
 
 def run(site):
@@ -175,6 +176,11 @@ def run(site):
                 return self.reply(200, rescue.passport(site, route.removeprefix(base[:-1])))
             if not route.startswith(base):
                 return self.error(404, "SCOPE_UNKNOWN")
+            if route.startswith(base + "lab/inclusion/"):
+                if route != self.path:
+                    return self.error(400, "INVALID_REQUEST")
+                txid = route.removeprefix(base + "lab/inclusion/")
+                return self.reply(200, inclusion.inclusion(site, txid))
             if route.startswith(base + "lab/packet/"):
                 return self.reply(200, retrieval.packet(site, route.removeprefix(base + "lab/packet/")))
             if route.startswith(base + "envelopes/"):
