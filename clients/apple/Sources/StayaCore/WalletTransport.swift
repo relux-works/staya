@@ -60,7 +60,11 @@ public struct WalletNetwork: Sendable {
   }
 
   func fund(_ request: FundingRequest) async throws -> FundingReply {
-    try await call("fund", body: JSONEncoder().encode(request))
+    if let payment = request.holder {
+      guard payment.split != nil else { throw IdentityError.invalid("DEPOSIT_REQUIRED") }
+      return try await call("holder-funding", body: JSONEncoder().encode(request))
+    }
+    return try await call("fund", body: JSONEncoder().encode(request))
   }
 
   func send(_ batch: Batch) async throws -> Published {

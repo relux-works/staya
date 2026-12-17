@@ -105,16 +105,16 @@ final class WalletModel {
   func create(
     owner: String, display: String, pet: String?, petName: String, species: String,
     password: String,
-    accepted: Bool, renew: Bool, organization: Bool
+    accepted: Bool, renew: Bool, organization: Bool, holderPays: Bool
   ) {
     perform {
-      try await self.client.checkSponsor()
+      if !holderPays { try await self.client.checkSponsor() }
       let (newVault, house) = try await Task.detached {
         let vault = try WalletFile(passphrase: password)
         let account = try Household(
           handle: owner, display: display, petHandle: pet, petDisplay: petName,
           species: species, publish: accepted, authorizeRenewals: renew, organization: organization)
-        return (vault, account)
+        return (vault, try holderPays ? account.payingFromWallet() : account)
       }.value
       let file = try WalletFile.newLocation(handle: owner)
       try newVault.save(house, to: file)
@@ -227,6 +227,12 @@ final class WalletModel {
   private func send(_ next: Household, refreshExpired: Bool = false) async throws {
     guard let vault, let active else { throw IdentityError.missing }
     lastVerified = false
+    if next.deposit != nil {
+      try vault.save(next, to: active)
+      family = next
+      notice = "Local keys saved. Back up this wallet before sending any test coins."
+      return
+    }
     let confirmed = try await client.resume(
       next, vault: vault, file: active, refreshExpired: refreshExpired)
     family = confirmed

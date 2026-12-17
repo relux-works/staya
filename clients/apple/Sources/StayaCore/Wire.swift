@@ -16,6 +16,15 @@ public enum IdentityError: Error, Equatable, Sendable, LocalizedError {
     case .invalid("TAG_RETIRED"): return "The holder has retired this tag."
     case .invalid("NAME_IN_USE"):
       return "This handle is already registered. Choose a different one."
+    case .invalid("DEPOSIT_REQUIRED"):
+      return "Enter the transaction ID of the exact test deposit."
+    case .invalid("DEPOSIT_UNCONFIRMED"):
+      return "The deposit has no confirmation here. Check its ID and wait for a block."
+    case .invalid("DEPOSIT_MISMATCH"):
+      return "This transaction lacks a single matching output for the displayed address and amount."
+    case .invalid("DEPOSIT_SPENT"):
+      return
+        "This deposit has already been spent. Check the saved registration before trying again."
     case .invalid("OFFER_EXPIRED"):
       return "The registration offer expired. Renew it before signing."
     case .invalid("HANDOVER_PENDING"):

@@ -6,6 +6,8 @@ One reader, two communities, replaceable operators. Start with a neighborhood in
 
 ## Wallet and rescue pilot
 
+Registration can use the lab sponsor or a [holder-paid regtest output](docs/identity-lab.md#paying-with-test-coins). The second path verifies a deposit at a new wallet address, signs the allocation locally and uses no sponsor payment. It remains limited to the private chain.
+
 Enter `staya/ivan` and `staya/rex` to request those exact public regtest names. A bare handle still selects the existing `id/staya-…` spelling. The [name rules](docs/identity-lab.md#choosing-a-name) explain shared uniqueness, old wallets and privacy.
 
 The [Swift light reader](docs/regtest-reader.md) checks public transaction inclusion against headers fetched directly from both local Namecoin peers. An optional, read-only iPhone sample replays two name operations and two public archives offline.

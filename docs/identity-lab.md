@@ -17,6 +17,25 @@ Use the same spelling for invitations, recipient selection and transfers. An exp
 
 Names are public and can identify a person or association. Use disposable non-identifying names for experiments. The offline example creates synthetic `staya/ivan` and `staya/rex` records only on an isolated fresh chain.
 
+## Paying with test coins
+
+**Private regtest only.** Never send coins from a public network. The current pilot can spend a single exact deposit to create a selected registration. It does not scan an existing wallet, import private keys, select arbitrary coins, make change, recover unrelated amounts or offer general withdrawals.
+
+1. On the local Mac or Simulator choose **Pay from my own regtest coins**. Create the encrypted profile and back it up first. This path skips the sponsor offer. The one-time address derives from a separate key in this wallet. A physical device also needs connectivity to the same development network to complete registration.
+2. Using a separate wallet on this exact private chain, transfer the displayed amount to the displayed `ncrt1` address in a single regular P2WPKH output. Pay the sending wallet's fee separately. Wait for the payment to be mined. The registration service never receives the payer's private key. Name availability can still change between these steps.
+3. Paste the funding transaction ID. The service compares the output and its unspent state across both local nodes. The native reader checks the transaction path using independently downloaded headers, output program and exact amount. A missing confirmation, wrong amount, duplicate destination or spent output stops the request.
+4. Confirm the selected profiles. The device signs an exact one-input allocation and persists the encrypted request before broadcast. GE checks the template and submits the holder's bytes. The ordinary commit, reveal, confirmation and optional renewal flow continues from the new outputs. After interruption, reopen the same wallet and resume the pending operation. Never pay a second time just because a reply was lost.
+
+| Registration | Deposit in test NMC | Allocation before commit and reveal |
+|---|---:|---|
+| Person or additional pet | 0.202 | One 0.20 name output and a 0.002 allocation fee |
+| Person with pet | 0.402 | Two 0.20 name outputs and a 0.002 allocation fee |
+| Organization | 0.282 | One 0.20 name output, eight 0.01 membership seals and a 0.002 allocation fee |
+
+Commit and reveal cost 0.004 per name from its allocation. Each subsequent name operation spends 0.002 from the previous name output. A plan of up to eight signed renewals preserves a record for a bounded period. It does not create eight independent fee UTXOs.
+
+Use `sh tools/check-identity.sh` for the automated, disposable exercise. The Swift Testing cases compare a version-zero [BIP 173](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki) address with nc28.0, create test deposits with the lab faucet and inspect the sponsor ledger before and after the flow. They also check rejected payments, recovery, actual bilateral membership and spending exactly one of the resulting seals. The node still mines regtest blocks and submits transactions. Physical devices still need access to the services for live registration.
+
 ## Try the end-to-end path
 
 These steps create personal wallets. The separate [circle workflow](circles.md) registers an organization with its own roster and revocation outputs.
@@ -95,6 +114,7 @@ Start with `sh network/setup.sh` and `network/staya up`. A trusted offline input
 | Route under `/staya/v1/` | Scope |
 |---|---|
 | `GET lab/offer`, `POST lab/fund`, `POST lab/publish` | GE test sponsor, committed native transactions and original request replay |
+| `POST lab/deposit`, `POST lab/holder-funding` | Check the holder's selected deposit and relay its exact signed allocation without a sponsor payment |
 | `POST lab/status`, `GET lab/person/{handle}` | Lease observations and selected human profile |
 | `GET lab/p/...` | Verified public passport, manager evidence and block context |
 | `GET objects/{address}`, `GET envelopes/{encoded-type}/{id}` | Immutable bytes or typed candidates |

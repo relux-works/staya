@@ -25,6 +25,7 @@ struct WalletView: View {
   @State private var action: Action?
   @State private var selection: String?
   @State private var addingPet = false
+  @State private var holderPays = false
 
   private struct Action: Identifiable {
     let title: String
@@ -123,6 +124,7 @@ struct WalletView: View {
     invite = nil
     activeTag = nil
     addingPet = false
+    holderPays = false
   }
 
   private var unlock: some View {
@@ -173,6 +175,19 @@ struct WalletView: View {
     }
   }
 
+  private var paymentChoice: some View {
+    Group {
+      Toggle("Pay from my own regtest coins", isOn: $holderPays).onChange(of: holderPays) {
+        consent = false
+      }
+      Text(
+        holderPays
+          ? "Transfer the exact amount to the address generated on this device. Allow 0.20 test NMC per name plus one split fee of 0.002. Only use this private test chain."
+          : "The local sponsor funds 0.20 test NMC per name. The offer lasts 15 minutes."
+      ).font(.callout)
+    }
+  }
+
   private var newAccount: some View {
     Group {
       Section("Public profile") {
@@ -204,8 +219,9 @@ struct WalletView: View {
         ).font(.caption)
       }
       Section("Vake · namecoin:regtest") {
+        paymentChoice
         Text(
-          "The sponsor funds 0.20 test NMC per name. Commit and reveal cost 0.004 per name. The offer lasts 15 minutes. Each later update costs 0.002 from the holder's test output."
+          "Commit and reveal cost 0.004 per name. Each later update costs 0.002 from the name output."
         ).font(.callout)
         if organization {
           Text(
@@ -217,12 +233,14 @@ struct WalletView: View {
           "Renewals preserve the current profile and rotate its output key. Each costs 0.002 test NMC. Regtest leases expire after 30 blocks."
         ).font(.caption)
         Toggle("Publish these profiles and the selected relationship", isOn: $consent)
-        Button("Register on the local chain") {
+        Button(
+          holderPays ? "Create wallet and show deposit address" : "Register on the local chain"
+        ) {
           model.create(
             owner: handle, display: display, pet: newPet && !organization ? petHandle : nil,
             petName: petName,
             species: species, password: password, accepted: consent, renew: renew,
-            organization: organization)
+            organization: organization, holderPays: holderPays)
           password = ""
           confirmation = ""
           consent = false
@@ -244,6 +262,8 @@ struct WalletView: View {
       Button("Export encrypted backup", systemImage: "square.and.arrow.up") { model.backup() }
       if family.transferResponse != nil {
         Text("Waiting for the holder's on-chain handover.").foregroundStyle(.orange)
+      } else if let deposit = family.deposit {
+        HolderPaymentSection(deposit: deposit).id(deposit.address)
       } else if family.awaitingReceipt {
         Text("Registration or update pending. Retry the same approved request.").foregroundStyle(
           .orange)
@@ -335,11 +355,13 @@ struct WalletView: View {
           Toggle("Attach a pet profile", isOn: $addingPet)
           if addingPet {
             petFields
+            paymentChoice
             Toggle("Publish pet and management link", isOn: $consent)
-            Button("Register pet") {
+            Button(holderPays ? "Prepare deposit for pet" : "Register pet") {
               model.submit {
-                try $0.startingPet(
+                let request = try $0.startingPet(
                   handle: petHandle, display: petName, species: species, publish: consent)
+                return try holderPays ? request.payingFromWallet() : request
               }
             }.disabled(!consent || petName.isEmpty || petHandle.isEmpty)
           }

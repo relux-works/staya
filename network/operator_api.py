@@ -94,6 +94,10 @@ def run(site):
                     return self.reply(200, retrieval.recover(site, req["locator"]))
                 if self.path == base + "lab/fund" and site == "ge":
                     return self.reply(200, enrollment.sponsor(req))
+                if self.path == base + "lab/deposit" and site == "ge":
+                    return self.reply(200, enrollment.deposit(req))
+                if self.path == base + "lab/holder-funding" and site == "ge":
+                    return self.reply(200, enrollment.holder_funding(req))
                 if self.path == base + "lab/status":
                     return self.reply(200, enrollment.status(site, req))
                 if self.path == base + "lab/publish" and site == "ge":

@@ -87,7 +87,8 @@ struct NameSpend: Codable, Sendable {
 }
 
 // Deliberately closed transaction templates for the private regtest only.
-// All value goes to one holder output except the displayed fixed fee.
+// A name spend has one successor. The separate registration split can
+// create only the holder's exact name funding and membership outputs.
 struct NameKey {
   static let fee = 200_000
   static let budget = 20_000_000
@@ -126,6 +127,12 @@ struct NameKey {
     }
     return try sign(
       Template(prior: coin, script: [], destination: returnTo.program, returnSeal: true))
+  }
+
+  func registrationSplit(_ coin: Outpoint, programs: [[UInt8]], names: Int) throws -> HolderSplit {
+    let tx = try Template(prior: coin, programs: programs, names: names)
+    let signed = try sign(tx)
+    return HolderSplit(source: coin, raw: signed.raw, txid: signed.outpoint.txid)
   }
 
   func update(name: String, value: Wire, from: Outpoint, destination: String) throws -> NameSpend {
@@ -167,6 +174,31 @@ struct NameKey {
     let output: [UInt8]
     let body: [UInt8]
     let result: Outpoint
+
+    init(prior: Outpoint, programs: [[UInt8]], names: Int) throws {
+      let slots = programs.count - names
+      guard (1...2).contains(names), slots == 0 || (names == 1 && slots == CircleRoster.capacity),
+        Set(programs).count == programs.count,
+        prior.value == names * budget + slots * CircleRoster.amount + fee
+      else { throw LabError.denied }
+      var serialized = [UInt8]()
+      for (i, addr) in programs.enumerated() {
+        guard addr.count == 22, addr.starts(with: [0, 20]), addr.hex != prior.program else {
+          throw LabError.denied
+        }
+        let amount = i < names ? budget : CircleRoster.amount
+        serialized += UInt64(amount).littleBytes + NameKey.vector(addr)
+      }
+      self.prior = prior
+      version = UInt32(2).littleBytes
+      output = serialized
+      var wire = try [UInt8(1)] + prior.encoded()
+      wire += [0] + sequence
+      wire += [UInt8(programs.count)] + serialized
+      body = wire
+      let id = doubleHash(version + body + zero).reversed().hex
+      result = Outpoint(txid: id, vout: 0, value: budget, program: programs[0].hex)
+    }
 
     init(prior: Outpoint, script: [UInt8], destination: [UInt8], returnSeal: Bool = false) throws {
       version = UInt32(returnSeal ? 2 : 0x7100).littleBytes

@@ -17,6 +17,7 @@ struct FundingRequest: Codable, Sendable {
   let budget: Int
   let recipients: [Recipient]
   var seal_keys: [String]?
+  var holder: HolderPayment?
 }
 
 struct FundingReply: Decodable, Sendable {
@@ -162,12 +163,15 @@ public struct Household: Codable, Sendable {
   public var petRevision: Int { pet?.revision ?? 0 }
   public var ownerRolls: Int { owner.scheduled.count }
   public var petRolls: Int { pet?.scheduled.count ?? 0 }
-  public var expiresAt: Int? { funding?.expires_at }
+  public var expiresAt: Int? { funding?.holder == nil ? funding?.expires_at : nil }
   public var automaticRenewal: Bool { renewalCount > 0 }
-  public var pendingTransaction: Bool { pending != nil || closingSeal != nil }
+  public var pendingTransaction: Bool {
+    pending != nil || closingSeal != nil || funding?.holder?.split != nil
+  }
   public var currentTags: [String] { awaitingReceipt ? [] : tags }
   public var canCancelPetApplication: Bool {
-    funding != nil && pending == nil && owner.registration != nil && pet != nil
+    funding != nil && funding?.holder == nil && pending == nil && owner.registration != nil
+      && pet != nil
       && pet?.registration == nil
   }
 
@@ -300,6 +304,20 @@ public struct Household: Codable, Sendable {
       reply.genesis == LabHash.genesis,
       Set(reply.funding.keys) == Set(request.recipients.map(\.name))
     else { throw LabError.wrongSource }
+    if let choice = request.holder {
+      guard let split = choice.split else { throw IdentityError.invalid("DEPOSIT_REQUIRED") }
+      for (index, item) in request.recipients.enumerated() {
+        guard let coin = reply.funding[item.name], coin.txid == split.txid,
+          coin.vout == UInt32(index),
+          coin.value == NameKey.budget
+        else { throw LabError.wrongSource }
+      }
+      for (index, coin) in (reply.seals ?? []).enumerated() {
+        guard coin.txid == split.txid, coin.vout == UInt32(index + request.recipients.count) else {
+          throw LabError.wrongSource
+        }
+      }
+    }
     var updated = self
     if isOrganization {
       guard let seals = reply.seals, let funding = reply.funding[owner.name],

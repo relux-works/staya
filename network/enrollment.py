@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from coincurve import PublicKey
 
 import authority as auth
+import inclusion
 from authority import actor_name, fields, hex64, require, sl
 from chain import STATE, ensure_lease, mine, observe, rpc
 from protocol import GENESIS, HOST, encode, endpoint, sha
@@ -120,6 +121,46 @@ def circle_funding(outputs):
     return parent, child["hex"]
 
 
+def funding_targets(req):
+    recipients = {}
+    destinations = []
+    for item in req["recipients"]:
+        fields(item, ("name", "pubkey", "actor"))
+        name = actor_name(item["name"])
+        require(name not in recipients and available(name), "NAME_IN_USE", 409)
+        raw = bytes.fromhex(item["pubkey"])
+        require(len(raw) == 33 and PublicKey(raw).format() == raw, "WIRE_KEY")
+        script = "0014" + sl.hash160(raw).hex()
+        require(script not in [r["program"] for r in recipients.values()], "DUPLICATE_ADDRESS")
+        destinations.append((raw.hex(), BUDGET))
+        recipients[name] = {"program": script, "actor": hex64(item["actor"])}
+    keys = req.get("seal_keys", [])
+    orgs = [
+        n
+        for n in recipients
+        if n.startswith("id/staya-o-") or (n.startswith("staya/") and "seal_keys" in req)
+    ]
+    require(
+        isinstance(keys, list)
+        and (
+            (len(keys) == SLOTS and len(orgs) == len(recipients) == 1)
+            or ("seal_keys" not in req and not orgs)
+        ),
+        "FUNDING_LIMIT",
+    )
+    seals = []
+    programs = {entry["program"] for entry in recipients.values()}
+    for pk in keys:
+        raw = bytes.fromhex(pk)
+        require(len(raw) == 33 and PublicKey(raw).format().hex() == pk, "WIRE_KEY")
+        program = "0014" + sl.hash160(raw).hex()
+        require(program not in programs, "DUPLICATE_ADDRESS")
+        programs.add(program)
+        destinations.append((pk, SEAL_AMOUNT))
+        seals.append({"program": program})
+    return recipients, seals, destinations
+
+
 def sponsor(req):
     fields(req, ("operation", "expires_at", "network", "genesis", "budget", "recipients"), ("seal_keys",))
     op = hex64(req["operation"])
@@ -127,6 +168,7 @@ def sponsor(req):
     require(req["budget"] == BUDGET and 1 <= len(req["recipients"]) <= MAX_BATCH, "FUNDING_LIMIT")
     with (STATE / "mine.lock").open("a") as lock, closing(journal()) as db:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        require(not cached(db, op, "holder-fund"), "OPERATION_CONFLICT", 409)
         prepared = cached(db, op, "fund", req)
         if not prepared:
             require(int(time.time()) < req["expires_at"] <= int(time.time()) + 1800, "OFFER_EXPIRED", 409)
@@ -136,48 +178,14 @@ def sponsor(req):
                 409,
             )
             observe("ge")
-            recipients = {}
+            recipients, seals, destinations = funding_targets(req)
             outputs = []
-            for item in req["recipients"]:
-                fields(item, ("name", "pubkey", "actor"))
-                name = actor_name(item["name"])
-                require(name not in recipients and available(name), "NAME_IN_USE", 409)
-                raw = bytes.fromhex(item["pubkey"])
-                require(len(raw) == 33 and PublicKey(raw).format() == raw, "WIRE_KEY")
-                script = "0014" + sl.hash160(raw).hex()
-                require(script not in [r["program"] for r in recipients.values()], "DUPLICATE_ADDRESS")
-                descriptor = rpc("ge", "getdescriptorinfo", f"wpkh({raw.hex()})")["descriptor"]
-                address = rpc("ge", "deriveaddresses", descriptor)[0]
-                outputs.append({address: BUDGET / 100_000_000})
-                recipients[name] = {"program": script, "actor": hex64(item["actor"])}
-            keys = req.get("seal_keys", [])
-            orgs = [
-                n
-                for n in recipients
-                if n.startswith("id/staya-o-") or (n.startswith("staya/") and "seal_keys" in req)
-            ]
-            require(
-                isinstance(keys, list)
-                and (
-                    (len(keys) == SLOTS and len(orgs) == len(recipients) == 1)
-                    or ("seal_keys" not in req and not orgs)
-                ),
-                "FUNDING_LIMIT",
-            )
-            seals = []
-            programs = {entry["program"] for entry in recipients.values()}
-            for pk in keys:
-                raw = bytes.fromhex(pk)
-                require(len(raw) == 33 and PublicKey(raw).format().hex() == pk, "WIRE_KEY")
-                program = "0014" + sl.hash160(raw).hex()
-                require(program not in programs, "DUPLICATE_ADDRESS")
-                programs.add(program)
+            for pk, amount in destinations:
                 descriptor = rpc("ge", "getdescriptorinfo", f"wpkh({pk})")["descriptor"]
                 address = rpc("ge", "deriveaddresses", descriptor)[0]
-                outputs.append({address: SEAL_AMOUNT / 100_000_000})
-                seals.append({"program": program})
-            before_issue(db, 17 if keys else 16)
-            parent, raw = circle_funding(outputs) if keys else (None, sign_funding(outputs))
+                outputs.append({address: amount / 100_000_000})
+            before_issue(db, 17 if seals else 16)
+            parent, raw = circle_funding(outputs) if seals else (None, sign_funding(outputs))
             tx = sl.parse_raw_tx(bytes.fromhex(raw))
             for entry in recipients.values():
                 matches = [out for out in tx["vout"] if out["script_pubkey"].hex() == entry["program"]]
@@ -208,16 +216,122 @@ def sponsor(req):
         return result
 
 
-def parse_spend(raw, prev, expected_script=None, *, seal_return=None):
-    require(isinstance(raw, str) and len(raw) <= 4096)
-    tx = sl.parse_raw_tx(bytes.fromhex(raw))
+def checked_deposit(txid, program, value):
+    """Read an existing regular coin. Both observers must see the same unspent output."""
+    hex64(txid)
     require(
-        tx["version"] == (2 if seal_return else 0x7100)
-        and tx["locktime"] == 0
-        and len(tx["vin"]) == len(tx["vout"]) == 1,
-        "WRONG_TEMPLATE",
+        isinstance(program, str) and program.startswith("0014") and len(program) == 44, "DEPOSIT_MISMATCH"
     )
-    vin, out = tx["vin"][0], tx["vout"][0]
+    require(
+        type(value) is int and value in (BUDGET + FEE, 2 * BUDGET + FEE, BUDGET + SLOTS * SEAL_AMOUNT + FEE),
+        "FUNDING_LIMIT",
+    )
+    view, _ = observe("ge")
+    peer, _ = observe("am")
+    require(peer["block_hash"] == view["block_hash"], "TIP_CHANGED", 503)
+    tx = known(txid)
+    require(tx and tx.get("confirmations", 0) >= 1 and tx.get("blockhash"), "DEPOSIT_UNCONFIRMED", 409)
+    raw = bytes.fromhex(tx["hex"])
+    require(1 <= len(raw) <= 400000, "WIRE_SIZE")
+    decoded = sl.parse_raw_tx(raw)
+    require(
+        decoded["txid"] == txid
+        and decoded["version"] in (1, 2)
+        and all(v["prev_txid"] != "0" * 64 for v in decoded["vin"]),
+        "DEPOSIT_MISMATCH",
+    )
+    matches = [v for v in decoded["vout"] if v["script_pubkey"].hex() == program]
+    require(len(matches) == 1 and matches[0]["value_sat"] == value, "DEPOSIT_MISMATCH")
+    out = dict(txid=txid, vout=matches[0]["n"], program=program, value=value)
+    for site in ("ge", "am"):
+        utxo = rpc(site, "gettxout", txid, out["vout"], "true")
+        require(isinstance(utxo, dict), "DEPOSIT_SPENT", 409)
+        require(
+            utxo.get("bestblock") == view["block_hash"]
+            and utxo["confirmations"] > 0
+            and utxo["scriptPubKey"]["hex"] == program
+            and not utxo["coinbase"],
+            "TIP_CHANGED",
+            503,
+        )
+    return view, out, tx, raw
+
+
+def deposit(req):
+    """Read-only lookup for a wallet-generated payment destination."""
+    fields(req, ("network", "genesis", "txid", "program", "value"))
+    require(req["network"] == auth.NETWORK and req["genesis"] == GENESIS, "CHAIN_MISMATCH")
+    view, out, tx, raw = checked_deposit(req["txid"], req["program"], req["value"])
+    proof = inclusion.make_proof("ge", out["txid"], tx, raw)
+    require(rpc("ge", "getbestblockhash") == view["block_hash"], "TIP_CHANGED", 503)
+    return dict(observation=view, output=out, transaction=proof)
+
+
+def holder_funding(req):
+    """Relay only a holder-signed, exact-value split. No sponsor wallet operation."""
+    fields(
+        req,
+        ("operation", "expires_at", "network", "genesis", "budget", "recipients", "holder"),
+        ("seal_keys",),
+    )
+    op = hex64(req["operation"])
+    require(req["network"] == auth.NETWORK and req["genesis"] == GENESIS, "CHAIN_MISMATCH")
+    require(req["budget"] == BUDGET and 1 <= len(req["recipients"]) <= 2, "FUNDING_LIMIT")
+    fields(req["holder"], ("split",))
+    split = req["holder"]["split"]
+    fields(split, ("source", "txid", "raw"))
+    source = split["source"]
+    fields(source, ("txid", "vout", "program", "value"))
+    require(type(source["vout"]) is int and 0 <= source["vout"] < 2**32, "DEPOSIT_MISMATCH")
+    with (STATE / "mine.lock").open("a") as lock, closing(journal()) as db:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        require(not cached(db, op, "fund"), "OPERATION_CONFLICT", 409)
+        prepared = cached(db, op, "holder-fund", req)
+        if not prepared:
+            recipients, seals, _ = funding_targets(req)
+            amount = len(recipients) * BUDGET + len(seals) * SEAL_AMOUNT + FEE
+            require(source["value"] == amount, "FUNDING_LIMIT")
+            _, coin, _, _ = checked_deposit(source["txid"], source["program"], amount)
+            require(coin == source, "DEPOSIT_MISMATCH")
+            raw = split["raw"]
+            require(isinstance(raw, str) and len(raw) <= 4096, "WIRE_SIZE")
+            tx = sl.parse_raw_tx(bytes.fromhex(raw))
+            expected = [*recipients.values(), *seals]
+            require(
+                tx["version"] == 2
+                and tx["locktime"] == 0
+                and len(tx["vin"]) == 1
+                and len(tx["vout"]) == len(expected)
+                and tx["txid"] == hex64(split["txid"]),
+                "WRONG_TEMPLATE",
+            )
+            verify_input(tx, coin)
+            for i, (expected_output, actual) in enumerate(zip(expected, tx["vout"])):
+                due = BUDGET if i < len(recipients) else SEAL_AMOUNT
+                require(
+                    actual["value_sat"] == due
+                    and actual["script_pubkey"].hex() == expected_output["program"]
+                    and expected_output["program"] != coin["program"],
+                    "FUNDING_LIMIT",
+                )
+                expected_output.update(value=due, txid=tx["txid"], vout=i)
+            prepared = dict(raw=raw, funding=recipients)
+            if seals:
+                prepared["seals"] = seals
+            # An interrupted relay resumes this exact signed byte string.
+            record(db, op, "holder-fund", req, prepared)
+        if not known(split["txid"]):
+            before_issue(db, 1)
+        if broadcast(prepared["raw"]) == 0:
+            mine(1)
+        result = dict(operation=op, network=auth.NETWORK, genesis=GENESIS, funding=prepared["funding"])
+        if "seals" in prepared:
+            result["seals"] = prepared["seals"]
+        return result
+
+
+def verify_input(tx, prev):
+    vin = tx["vin"][0]
     require(
         vin["prev_txid"] == prev["txid"]
         and vin["prev_vout"] == prev["vout"]
@@ -238,6 +352,19 @@ def parse_spend(raw, prev, expected_script=None, *, seal_return=None):
     except ValueError:
         verified = False
     require(verified, "NAME_WRITER_UNVERIFIED")
+
+
+def parse_spend(raw, prev, expected_script=None, *, seal_return=None):
+    require(isinstance(raw, str) and len(raw) <= 4096)
+    tx = sl.parse_raw_tx(bytes.fromhex(raw))
+    require(
+        tx["version"] == (2 if seal_return else 0x7100)
+        and tx["locktime"] == 0
+        and len(tx["vin"]) == len(tx["vout"]) == 1,
+        "WRONG_TEMPLATE",
+    )
+    verify_input(tx, prev)
+    out = tx["vout"][0]
     if seal_return:
         require(
             prev["value"] == SEAL_AMOUNT
@@ -269,7 +396,7 @@ def spend_seal(req):
         fcntl.flock(lock, fcntl.LOCK_EX)
         prepared = cached(db, op, "spend-member-seal", req)
         if not prepared:
-            for (body,) in db.execute("SELECT body FROM requests WHERE phase='fund'"):
+            for (body,) in db.execute("SELECT body FROM requests WHERE phase IN ('fund','holder-fund')"):
                 data = json.loads(body)
                 prev = next(
                     (
@@ -367,7 +494,7 @@ def status(site, request):
 
 
 def validate_changes(db, op, changes):
-    funded = (cached(db, op, "fund") or {}).get("funding", {})
+    funded = (cached(db, op, "fund") or cached(db, op, "holder-fund") or {}).get("funding", {})
     commits = []
     packets = []
     rolls = []

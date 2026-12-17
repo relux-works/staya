@@ -128,7 +128,7 @@ extension WalletNetwork {
       let receipt: FundingReply
       do {
         receipt = try await fund(offer)
-      } catch IdentityError.invalid("OFFER_EXPIRED") where refreshExpired {
+      } catch IdentityError.invalid("OFFER_EXPIRED") where refreshExpired && offer.holder == nil {
         // A sponsor resolves its stored fingerprint first, even after expiry.
         // Only a confirmed unused offer may be renewed. Retain its identifier.
         try await checkSponsor()

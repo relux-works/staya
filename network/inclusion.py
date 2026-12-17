@@ -54,6 +54,11 @@ def inclusion(site, txid):
     require(1 <= len(raw) <= 400000, "WIRE_SIZE")
     decoded = sl.parse_raw_tx(raw)
     require(decoded["txid"] == txid and public_output(decoded), "PROOF_UNAVAILABLE", 404)
+    return make_proof(site, txid, tx, raw)
+
+
+def make_proof(site, txid, tx, raw):
+    """Build the bounded branch after the caller selects its permitted object."""
     block = rpc(site, "getblock", tx["blockhash"], "1")
     require(block["confirmations"] > 0 and txid in block["tx"], "CHAIN_MISMATCH")
     pos = block["tx"].index(txid)
