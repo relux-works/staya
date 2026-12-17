@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 
 from archive import chosen_notes, verify_mined
 from chain import STATE, observe, rpc
+import writers
+from authority import Refusal
 from protocol import (
     GENESIS,
     HEX,
@@ -314,6 +316,7 @@ def ingest(action, publisher, via=None):
     inserted = 0
     with tempfile.TemporaryDirectory(dir=STATE / host, prefix=".intake-") as stage:
         staged = Path(stage)
+        authors = {}
         for row in payload["entries"]:
             try:
                 data = read(peer, "archives/" + row["root"])
@@ -328,6 +331,13 @@ def ingest(action, publisher, via=None):
             check_parent(pack, previous)
             previous = row["announcement_id"]
             for event in pack["events"]:
+                if writers.personal(event) and event["id"] not in authors:
+                    try:
+                        proof = writers.fetch(peer, event)
+                        writers.verify(host, event, proof)
+                    except Refusal:
+                        raise ValueError("ARCHIVE_AUTHOR_UNAVAILABLE") from None
+                    authors[event["id"]] = encode(proof)
                 prior = published.get(event["id"])
                 if not prior or event["sig"] < prior["sig"]:
                     published[event["id"]] = event
@@ -345,6 +355,10 @@ def ingest(action, publisher, via=None):
             "TIP_CHANGED",
         )
         if copying:
+            for key, proof in authors.items():
+                path = folder / "authors" / (key + ".json")
+                if not path.exists() or path.read_bytes() != proof:
+                    save(path, proof)
             target = folder / "roots"
             target.mkdir(exist_ok=True, parents=True)
             for f in staged.iterdir():
@@ -393,6 +407,7 @@ def run(action, publisher, via):
                 "ARCHIVE_ROLLBACK",
                 "ARCHIVE_PARENT",
                 "ARCHIVE_ASSIGNMENT",
+                "ARCHIVE_AUTHOR_UNAVAILABLE",
             )
             else "ARCHIVE_CONFLICT"
         }

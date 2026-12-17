@@ -133,6 +133,7 @@ public struct Household: Codable, Sendable {
   var outgoing: TransferOffer?
   var incoming: IncomingTransfer?
   var transferReceipts: [Published.Receipt]?
+  public internal(set) var queuedPost: Note?
   let renewalCount: Int
   public var ownerName: String { owner.name }
   public var ownerDisplay: String { owner.display }
@@ -287,7 +288,9 @@ public struct Household: Codable, Sendable {
   }
 
   mutating func enqueue(ownerChanged: Bool, petChanged: Bool) throws {
-    guard !awaitingReceipt, ownerChanged || petChanged else { throw IdentityError.conflict }
+    guard !awaitingReceipt, queuedPost == nil, ownerChanged || petChanged else {
+      throw IdentityError.conflict
+    }
     var updated = self
     var changes = [Change]()
     if ownerChanged { changes.append(try updated.owner.issue(nil, renew: renewalCount)) }

@@ -16,6 +16,8 @@ from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
 from chain import STATE, observe, rpc
+import writers
+from authority import Refusal
 from protocol import (
     HOST,
     SITES,
@@ -43,7 +45,7 @@ def check_arrangement():
     try:
         c.request("GET", "/", headers={"Accept": "application/nostr+json"})
         response = c.getresponse()
-        if response.status != 200 or json.loads(response.read())["pubkey"] != public("ge"):
+        if response.status != 200 or json.loads(response.read()).get("self") != public("ge"):
             raise ValueError("wrong service identity")
     finally:
         c.close()
@@ -114,13 +116,40 @@ async def run(site):
     db = sqlite3.connect(STATE / site / "relay.sqlite")
     db.execute("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, created INTEGER, event BLOB)")
     db.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY)")
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS admissions (id TEXT PRIMARY KEY, actor TEXT, height INTEGER, evidence BLOB)"
+    )
 
-    def store(event):
+    def stored(event):
+        row = db.execute("SELECT event FROM notes WHERE id=?", (event["id"],)).fetchone()
+        if not row:
+            return None
+        return "duplicate: already stored" if row[0] == encode(event) else "invalid: different signed bytes"
+
+    def store(event, evidence=None):
         with db:
-            if db.execute("SELECT 1 FROM notes WHERE id=?", (event["id"],)).fetchone():
-                return "duplicate: already stored"
+            duplicate = stored(event)
+            if duplicate:
+                return duplicate
             if db.execute("SELECT count(*) FROM notes").fetchone()[0] >= 2048:
                 return "rate-limited: fixture capacity"
+            if writers.personal(event):
+                if evidence is None:
+                    return "restricted: unverified writer binding"
+                height = evidence["receipt"]["height"]
+                actor = writers.identity(event)[1]
+                if site == "ge":
+                    if rpc(site, "getbestblockhash") != evidence["receipt"]["block_hash"]:
+                        return "error: chain changed"
+                    debits = db.execute(
+                        "SELECT count(*) FROM admissions WHERE actor=? AND height>?",
+                        (actor, height - writers.WINDOW),
+                    ).fetchone()[0]
+                    if debits >= writers.LIMIT:
+                        return "rate-limited: public posting allowance"
+                db.execute(
+                    "INSERT INTO admissions VALUES (?,?,?,?)", (event["id"], actor, height, encode(evidence))
+                )
             db.execute(
                 "INSERT INTO notes VALUES (?, ?, ?)", (event["id"], event["created_at"], encode(event))
             )
@@ -151,7 +180,27 @@ async def run(site):
             try:
                 await asyncio.to_thread(check_arrangement)
                 for event in await read_notes("ge"):
-                    if eligible(site, event) and not store(event):
+                    if not eligible(site, event) or stored(event):
+                        continue
+                    try:
+                        evidence = (
+                            await asyncio.to_thread(writers.mirror, event)
+                            if writers.personal(event)
+                            else None
+                        )
+                    except (
+                        Refusal,
+                        HTTPException,
+                        RuntimeError,
+                        ValueError,
+                        OSError,
+                        TimeoutError,
+                        KeyError,
+                        TypeError,
+                        subprocess.TimeoutExpired,
+                    ):
+                        continue
+                    if not store(event, evidence):
                         await announce(event)
             except (
                 ConnectionClosed,
@@ -217,6 +266,8 @@ async def run(site):
                             auth, challenge = event["pubkey"], None
                     elif not auth or auth != event["pubkey"]:
                         reason = "auth-required: authenticate the author"
+                    elif writers.personal(event) and site == "am":
+                        reason = "restricted: membership required"
                     elif not eligible(site, event) or tags(event, "staya-scope") != [
                         ["staya-scope", "1", scope(site)]
                     ]:
@@ -224,10 +275,22 @@ async def run(site):
                     else:
                         try:
                             await asyncio.to_thread(observe, site)
+                            known = stored(event)
+                            if known:
+                                reason = known
+                            elif writers.personal(event):
+                                proof = await asyncio.to_thread(writers.admit, event)
+                                reason = store(event, proof)
+                            else:
+                                reason = store(event)
+                        except Refusal as refused:
+                            reason = (
+                                "error: chain unavailable"
+                                if refused.status == 503
+                                else "restricted: unverified writer binding"
+                            )
                         except (RuntimeError, OSError, ValueError, TimeoutError, subprocess.TimeoutExpired):
                             reason = "error: chain unavailable"
-                        else:
-                            reason = store(event)
                     await send(
                         ws, ["OK", event.get("id", ""), not reason or reason.startswith("duplicate:"), reason]
                     )
@@ -247,9 +310,10 @@ async def run(site):
                 encode(
                     dict(
                         name="Staya lab / " + SITES[site],
-                        pubkey=public(site),
+                        pubkey=public("admin/" + site),
+                        self=public(site),
                         supported_nips=[1, 11, 42],
-                        description="Loopback fixtures only. Public reads, registered demo signer for writes.",
+                        description="Public reads. A direct post requires NIP-42 and a selected lab author. Arabkir requires additional membership.",
                     )
                 ).decode(),
             )

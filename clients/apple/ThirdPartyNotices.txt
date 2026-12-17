@@ -19,7 +19,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 SealLink reference constants · HASH160
-https://github.com/relux-works/seallink-spec/blob/4fa3187dc51c8c8fcb70209fdea32fe2421d9974/tools/seallink_ref.py
+https://github.com/relux-works/seallink-spec/blob/f02d1d2191d0d79ddfcf8cf13c6d415ad224ab9c/tools/seallink_ref.py
 
 ## MIT License
 

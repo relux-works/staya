@@ -45,7 +45,7 @@ public struct ChainObservation: Decodable, Sendable {
 struct Directory: Decodable {
   struct Entry: Decodable {
     struct Assignment: Decodable {
-      let scope, policy_sha256, room, relay, service_base: String
+      let scope, policy_sha256, room, relay, service_base, posting: String
       let revision: Int
       let mirror_origins: [String]
       let `operator`: String
@@ -64,10 +64,17 @@ public struct Item: Decodable, Sendable {
 
   func validate(for site: Site) throws {
     try event.verify()
-    guard event.kind == 1, event.pubkey == Note.writer,
+    guard event.kind == 1, !event.tags.contains(where: { $0.first == "staya-pet" }),
       origin_scope == origin.scope, event.hasTag("staya-scope", origin_scope),
       event.hasTag("staya-audience", "public")
     else { throw LabError.denied }
+    if event.pubkey == Note.writer {
+      guard !event.tags.contains(where: { $0.first == "staya-actor" }) else {
+        throw LabError.denied
+      }
+    } else {
+      guard origin == .ge, (try event.writerClaim()) != nil else { throw LabError.denied }
+    }
     if site != origin {
       guard site == .am, origin == .ge, event.hasTag("staya-mirror", site.scope) else {
         throw LabError.denied

@@ -17,6 +17,7 @@ import enrollment
 import rescue
 import sightings
 import retrieval
+import writers
 
 
 def run(site):
@@ -179,6 +180,13 @@ def run(site):
                         reference=authority.REVISION,
                     ),
                 )
+            if route.startswith(base + "lab/admissions/"):
+                authority.require(self.path == route, "INVALID_REQUEST", 400)
+                key = route.removeprefix(base + "lab/admissions/")
+                evidence = writers.read(site, key)
+                authority.require(key == evidence["event"]["id"], "EVENT_MISMATCH")
+                writers.verify(site, evidence["event"], evidence)
+                return self.reply(200, evidence)
             if route.startswith(base + "lab/section/"):
                 authority.require(self.path == route, "INVALID_REQUEST", 400)
                 name = authority.actor_name(route.removeprefix(base + "lab/section/"))

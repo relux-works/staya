@@ -25,6 +25,8 @@ On Mac run `sh build-mac.sh` from this directory. Open `../../build/StayaLab.app
 
 ## Boundaries
 
+The [personal posting guide](../../docs/publishing.md) explains opt-in transport keys, destination checks, encrypted pending messages and historical admission evidence. With an unlocked account, the Walks tab signs only under its selected personal key. The [Archives tab](../../docs/archive-lab.md) can verify retained public packs through the other site.
+
 Run `sh tools/check-identity.sh` at the repository root for the isolated local wallet journey, including the Apple and Web Crypto round trip. The script exercises no UI. The ordinary `swift test` command skips tests that require an external operator, a web cryptography runtime or control of an isolated process.
 
 The core checks exact expected laboratory scope, operator, policy, observation freshness, audience tags, ordering, note ID and BIP-340 signature. The UI shows the operator's reported regtest height. An unavailable source is marked separately. A mirror must retain the exact signed original and the author's mirror opt-in. Fixture authorization remains explicit until the pinned SealLink proof stack is independently available. The shared demonstration key is public. Do not use it for personal communications or funds.

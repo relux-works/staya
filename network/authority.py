@@ -10,7 +10,7 @@ from contextlib import closing
 
 from chain import BIN, STATE, directory, rpc, rpc_port
 from proof_source import REVISION, verify
-from protocol import GENESIS, HEX, encode, sha
+from protocol import GENESIS, HEX, encode, sha, endpoint
 
 REFERENCE = verify()
 os.environ["SEALLINK_ROOT"] = str(REFERENCE)
@@ -113,13 +113,25 @@ def certs(pub, *, check=False):
     for rec in pub["records"]:
         fields(rec, ("salt", "envelope"), ("body",))
         env = rec["envelope"]
+        transport = env["payload"]["type"] == "seallink-transport-binding/2"
         if check:
-            check_envelope(env, "seallink-statement/2")
+            check_envelope(env, "seallink-transport-binding/2" if transport else "seallink-statement/2")
         p = env["payload"]
         check_subject(p, identity)
         require(p["role_policy_sha256"] == manifest["role_policy_sha256"], "WIRE_SIGNATURE")
-        s = p["subject"]
-        if p["statement_kind"] == "profile-section":
+        s = p.get("subject", {})
+        if transport:
+            require(
+                name.startswith("id/staya-u-")
+                and "body" not in rec
+                and "seal" not in p
+                and p["transport"] == "nostr"
+                and p["purpose"] == "signing"
+                and p["key_alg"] == "bip340"
+                and p["endpoint"] == endpoint("ge", "ws"),
+                "WRONG_TRANSPORT",
+            )
+        elif p["statement_kind"] == "profile-section":
             if s["section_kind"] in PRIVATE:
                 expected = (
                     "org.staya.pet/care" if name.startswith("id/staya-p-") else "org.staya.person/receiving"
@@ -144,7 +156,7 @@ def certs(pub, *, check=False):
             identity,
             salt=hex64(rec["salt"]),
             scope_key=scope,
-            record_family="statement",
+            record_family="transport-binding" if transport else "statement",
             seq=p["seq"],
             record_object_id=sl.object_id(p),
             record_content_addr=sl.content_addr(env),
@@ -395,7 +407,7 @@ class Subject:
 
     def find(self, *, section=None, peer=None, direction=None):
         for rec, proof in self.records:
-            sub = rec["envelope"]["payload"]["subject"]
+            sub = rec["envelope"]["payload"].get("subject", {})
             if section and sub.get("section_kind") == section:
                 return rec, proof
             if peer and sub.get("peer_actor_id") == peer and sub.get("direction_role") == direction:

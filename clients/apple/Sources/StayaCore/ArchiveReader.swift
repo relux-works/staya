@@ -30,7 +30,7 @@ extension Site {
 }
 
 // Fixed ASCII keys and integers. Preserve escapes for newlines in Nostr notes.
-private func archiveBytes<T: Encodable>(_ value: T) throws -> Data {
+func archiveBytes<T: Encodable>(_ value: T) throws -> Data {
   let encoder = JSONEncoder()
   encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
   return try encoder.encode(value)
@@ -85,6 +85,9 @@ struct ArchiveEntry: Codable, Sendable, Equatable {
     var body = Data()
     var ids = [String]()
     for note in pack.events {
+      guard note.pubkey == Note.writer || note.hasTag("staya-retain", "archive") else {
+        throw LabError.denied
+      }
       guard ids.last.map({ $0 < note.id }) ?? true else { throw LabError.signature }
       let scopes = note.tags.filter { $0.first == "staya-scope" }
       guard scopes.count == 1, scopes[0].count == 3 else { throw LabError.denied }
@@ -241,6 +244,7 @@ public struct ArchiveReader: Sendable {
         guard try archiveBytes(pack) == data else { throw LabError.malformed }
         try row.verify(pack, origin: publisher, previous: previous)
         for note in pack.events {
+          if notes[note.id] == nil { try await LabClient().requirePublication(note, via: via) }
           if let old = notes[note.id], old.sig <= note.sig { continue }
           notes[note.id] = note
         }

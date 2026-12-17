@@ -134,8 +134,29 @@ def signed(event):
 
 
 def eligible(site, event):
-    if not signed(event) or event["kind"] != 1 or event["pubkey"] != public(WRITER):
+    """Static shape only. Registered keys additionally require an admission proof."""
+    if not signed(event) or event["kind"] != 1:
         return False
+    if tags(event, "staya-pet"):
+        return False
+    if event["pubkey"] == public(WRITER):
+        if tags(event, "staya-actor"):
+            return False
+    else:
+        actor = tags(event, "staya-actor")
+        if len(actor) != 1 or len(actor[0]) != 8 or actor[0][1] != "1":
+            return False
+        _, _, alias, identity, registration, txid, epoch, binding = actor[0]
+        if (
+            not alias.startswith("id/staya-u-")
+            or epoch != "1"
+            or not all(HEX.fullmatch(v) for v in (identity, registration, txid, binding))
+            or tags(event, "staya-scope") != [["staya-scope", "1", scope("ge")]]
+            or tags(event, "staya-mirror") not in ([], [["staya-mirror", "1", scope("am")]])
+            or tags(event, "staya-retain") not in ([], [["staya-retain", "1", "archive"]])
+            or len(tags(event, "staya-request")) != 1
+        ):
+            return False
     if tags(event, "staya-audience") != [["staya-audience", "1", "public"]]:
         return False
     origin = tags(event, "staya-scope")
@@ -148,3 +169,9 @@ def eligible(site, event):
         and scope("ge") in assignment(site)["mirror_origins"]
         and tags(event, "staya-mirror") == [["staya-mirror", "1", scope(site)]]
     )
+
+
+def archival(event):
+    return event["pubkey"] == public(WRITER) or tags(event, "staya-retain") == [
+        ["staya-retain", "1", "archive"]
+    ]

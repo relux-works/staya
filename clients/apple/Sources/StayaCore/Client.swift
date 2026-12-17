@@ -21,7 +21,7 @@ final class LoopbackTransport: NSObject, URLSessionTaskDelegate {
 public struct LabClient: Sendable {
   public init() {}
 
-  private func get<T: Decodable>(_ site: Site, _ path: String) async throws -> T {
+  func get<T: Decodable>(_ site: Site, _ path: String) async throws -> T {
     let url = URL(string: "http://127.0.0.1:\(site.port)/staya/v1/" + path)!
     let request = URLRequest(
       url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
@@ -37,11 +37,13 @@ public struct LabClient: Sendable {
   }
 
   public func load(_ site: Site, after prior: PublicStream? = nil) async throws -> PublicStream {
+    try await negotiate(site)
     let directory: Directory = try await get(site, "bootstrap")
     try directory.observation.check(directory.network, directory.genesis)
     guard directory.type == "staya-bootstrap/1", directory.entries.count == 1,
       let a = directory.entries.first?.assignment, a.scope == site.scope, a.room == "walks",
       a.operator == site.identity, a.revision == (site == .ge ? 3 : 7),
+      a.posting == (site == .ge ? "registered" : "members"),
       a.service_base == "https://\(site.rawValue).example/staya/v1",
       a.relay == "wss://\(site.rawValue).example/relay",
       a.mirror_origins == (site == .ge ? [] : [Site.ge.scope]),
@@ -75,6 +77,7 @@ public struct LabClient: Sendable {
     var ids = Set(items.map { $0.event.id })
     for item in page.items {
       try item.validate(for: site)
+      try await requirePublication(item.event, via: site)
       guard ids.insert(item.event.id).inserted else { throw LabError.stale }
       if let last = items.last?.event {
         guard
@@ -92,7 +95,13 @@ public struct LabClient: Sendable {
   }
 
   public func publish(_ note: Note, to site: Site) async throws {
+    guard note.pubkey == Note.writer else { throw LabError.denied }
     try Item(event: note, origin_scope: site.scope).validate(for: site)
+    try await sendNote(note, to: site, proof: nil)
+  }
+
+  func sendNote(_ note: Note, to site: Site, proof signer: Household?) async throws {
+    try await relayInfo(site)
     let session = LoopbackTransport.session(timeout: 8)
     let ws = session.webSocketTask(with: URL(string: site.relay)!)
     ws.maximumMessageSize = 131072
@@ -112,9 +121,14 @@ public struct LabClient: Sendable {
       let nonce = challenge[1] as? String
     else { throw LabError.malformed }
     _ = try parseHex(nonce, count: 32)
-    let proof = try Note.signed(
-      kind: 22242, tags: [["relay", site.relay], ["challenge", nonce]],
-      content: "", now: Int(Date().timeIntervalSince1970))
+    let tags = [["relay", site.relay], ["challenge", nonce]]
+    let proof: Note
+    if let signer {
+      proof = try signer.postSign(kind: 22242, tags: tags, content: "")
+    } else {
+      proof = try Note.signed(
+        kind: 22242, tags: tags, content: "", now: Int(Date().timeIntervalSince1970))
+    }
     try await transmit("AUTH", proof, ws)
     try await transmit("EVENT", note, ws)
   }

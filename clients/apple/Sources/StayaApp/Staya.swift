@@ -99,6 +99,7 @@ final class Reader {
 }
 
 struct FeedView: View {
+  @Environment(WalletModel.self) private var wallet
   @State private var reader = Reader()
   @Environment(\.scenePhase) private var phase
   private let tint = Color(red: 0.12, green: 0.45, blue: 0.31)
@@ -114,8 +115,11 @@ struct FeedView: View {
             Spacer()
             Text("REGTEST").font(.caption.bold().monospaced()).foregroundStyle(.secondary)
           }
-          Text("Local network · Shared test author · Synthetic authority")
-            .font(.caption).foregroundStyle(.secondary)
+          Text(
+            "Local network · " + (wallet.family?.ownerName ?? "Shared test author")
+              + " · Test communities"
+          )
+          .font(.caption).foregroundStyle(.secondary)
           Picker("Feed", selection: $reader.selected) {
             Text("Both").tag(Site?.none)
             ForEach(Site.allCases) { site in Text(site.title).tag(Optional(site)) }
@@ -159,29 +163,33 @@ struct FeedView: View {
             Button("Restore hidden copies") { reader.hidden.removeAll() }
           }
         }
-        Section("New public note") {
-          Group {
-            TextField("Share a test walk", text: $reader.draft, axis: .vertical)
-              .lineLimit(2...5)
-            Picker("Destination", selection: $reader.destination) {
-              Text("Choose").tag(Site?.none)
-              ForEach(Site.allCases) { site in Text(site.title).tag(Optional(site)) }
+        if let family = wallet.family {
+          SignedComposer(family: family, reader: reader)
+        } else {
+          Section("New public note · shared demo author") {
+            Group {
+              TextField("Share a test walk", text: $reader.draft, axis: .vertical)
+                .lineLimit(2...5)
+              Picker("Destination", selection: $reader.destination) {
+                Text("Choose").tag(Site?.none)
+                ForEach(Site.allCases) { site in Text(site.title).tag(Optional(site)) }
+              }
+              if reader.destination == .ge {
+                Toggle("Allow an Arabkir mirror", isOn: $reader.mirror)
+              }
             }
-            if reader.destination == .ge {
-              Toggle("Allow an Arabkir mirror", isOn: $reader.mirror)
+            .disabled(reader.sending || reader.pending != nil)
+            Button(
+              reader.pending == nil
+                ? "Publish to \(reader.destination?.title ?? "…")" : "Reconcile original post"
+            ) {
+              Task { await reader.post() }
             }
+            .disabled(
+              reader.sending || reader.destination == nil
+                || reader.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if !reader.message.isEmpty { Text(reader.message).font(.callout) }
           }
-          .disabled(reader.sending || reader.pending != nil)
-          Button(
-            reader.pending == nil
-              ? "Publish to \(reader.destination?.title ?? "…")" : "Reconcile original post"
-          ) {
-            Task { await reader.post() }
-          }
-          .disabled(
-            reader.sending || reader.destination == nil
-              || reader.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-          if !reader.message.isEmpty { Text(reader.message).font(.callout) }
         }
       }
       .toolbar {
@@ -215,6 +223,7 @@ struct PostView: View {
           }
         }
       }
+      Text(post.item.event.authorLabel).font(.caption.monospaced()).foregroundStyle(.secondary)
       Text(verbatim: post.item.event.content).font(.body)
       Text("Served by " + post.sources.map(\.title).joined(separator: " · "))
         .font(.caption).foregroundStyle(.secondary)

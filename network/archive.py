@@ -6,7 +6,7 @@ import json
 
 from chain import STATE, mine, observe, rpc, wait_for
 from lab import page
-from protocol import GENESIS, HEX, eligible, encode, public, scope, sha, sign, signed, tags
+from protocol import GENESIS, HEX, archival, eligible, encode, public, scope, sha, sign, signed, tags
 
 
 def tree(ids):
@@ -48,7 +48,7 @@ def verify_pack(site, pack):
         or type(desc["archive_bytes"]) is not int
     ):
         raise ValueError("invalid archive descriptor")
-    if not data or ids != sorted(set(ids)) or not all(eligible(site, e) for e in data):
+    if not data or ids != sorted(set(ids)) or not all(eligible(site, e) and archival(e) for e in data):
         raise ValueError("invalid public batch")
     blob = b"".join(encode(e) + b"\n" for e in data)
     if not (
@@ -132,7 +132,13 @@ def anchor(site):
             if "next_cursor" not in result:
                 break
             result = page(site, cursor=result["next_cursor"], limit=100)
-        events = chosen_notes(notes)
+        events = chosen_notes([e for e in notes if archival(e)])
+        # Verify named historical authors separately from the public event file.
+        from writers import personal, read, verify
+
+        for event in events:
+            if personal(event):
+                verify(site, event, read(site, event["id"]))
         blob = b"".join(encode(n) + b"\n" for n in events)
         desc = dict(
             type="staya-public-archive/1",
@@ -173,7 +179,7 @@ def anchor(site):
             json.dumps(
                 dict(
                     site=site,
-                    count=len(notes),
+                    count=len(events),
                     seq=desc["seq"],
                     commitment=payload,
                     txid=pack["txid"],

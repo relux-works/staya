@@ -1,6 +1,6 @@
 {
   "repository": "relux-works/seallink-spec",
-  "revision": "4fa3187dc51c8c8fcb70209fdea32fe2421d9974",
+  "revision": "f02d1d2191d0d79ddfcf8cf13c6d415ad224ab9c",
   "profile": "seallink_v2",
   "files": {
     "LICENSE.md": "3b76cc78d53a912f3caa267880699bb1c9975bdc501cf99fb7ad775b55135872",
@@ -32,12 +32,12 @@
     "schemas/profile-agent.schema.json": "ef25f1ac0c2d4091bed8f74be60dc68350342a84ef4c7a80c7d43f1239812db3",
     "schemas/profile-artifact.schema.json": "cdd5e6a239261c84e6fc137d4de836f26c3b11a595e7a6474256b53fe2ad2656",
     "schemas/profile-mail.schema.json": "2b7e4821fd9bb5846eada9d0121ca1c8444180aba022ab3818046ff8ef265c7d",
-    "schemas/runner-contract.schema.json": "3453b0e6662e8ac75ad7c8d15cb11c156855b15349248b0c0cda93b444fec30b",
+    "schemas/runner-contract.schema.json": "d744d9ec988e99d5b9c22d34cadefc42a905c8442d7984d672a38866f3cd7f15",
     "schemas/wire-v2.schema.json": "8307df3d7dc578d857df44395b81479b97e3c7a42c5659a0a3290850f81a3514",
     "tools/nc_rpc_adapter.py": "ef5daea06d7602952e070df95959230bc7782cd279bfd58d684a04800b61ed3c",
     "tools/requirements-ci.txt": "36bcbcbc77776a7b9781dfdc6a755d59432390e17b3b83788c329a1751030209",
     "tools/seallink_pqc.py": "f9646196076199be939db2b796c97bc95a1d7a072503813bb0f9a82dcbcd5bad",
     "tools/seallink_ref.py": "cb01d1dc48cca21894977644c2699cdc5a76c0b1d929e652fd8392b5d7c4a45a",
-    "tools/seallink_verifier.py": "e33a66d187474db11c0aad0a14e0437fb27d118a43e86aba08c8931caebcbf9f"
+    "tools/seallink_verifier.py": "fe855ab81489a76c4574a606fbd929ae2d10a7f0c5857af7037c2150d0fa7001"
   }
 }

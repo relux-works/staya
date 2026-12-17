@@ -55,7 +55,10 @@ struct SectionEvidence: Codable, Sendable {
     let actor = subject.actor
     let epoch = subject.epoch
     let section = kind.scope
-    guard subject.reference == walletReference,
+    // Retain already delivered encrypted extracts from the first pilot.
+    // New observations below must use the active operator lock.
+    guard
+      [walletReference, "4fa3187dc51c8c8fcb70209fdea32fe2421d9974"].contains(subject.reference),
       subject.name.hasPrefix(kind == .care ? "id/staya-p-" : "id/staya-u-"),
       subject.height > 0, subject.revision > 0,
       let role = controllers.last?.roles["manifest"]?.string
@@ -126,7 +129,9 @@ extension WalletNetwork {
     } catch is URLError {
       throw IdentityError.unavailable("CURRENT_STATUS_UNAVAILABLE")
     }
-    guard evidence.subject.name == name, evidence.subject.source == site.rawValue else {
+    guard evidence.subject.reference == walletReference, evidence.subject.name == name,
+      evidence.subject.source == site.rawValue
+    else {
       throw LabError.wrongSource
     }
     try evidence.verify(kind)

@@ -14,6 +14,8 @@ The wallet can [share a care sheet or synthetic payee instructions](docs/identit
 
 Use the native Archives tab to [rebuild public history](docs/archive-lab.md) from either copy and export the verified set in event ID order. It reports the exact missing segments if a retained chain is incomplete.
 
+Enable [personal Nostr posting](docs/publishing.md) in Wallet to sign with a registered Vake identity. The active wallet uses its own selected key. New publications have separate choices for room mirroring and archive retention. A locked wallet leaves the shared demonstration composer available.
+
 The Apple wallet signs ML-DSA-65 statements and regtest name transactions on the client. Operators verify the selected public proofs against mined names using a pinned SealLink 4A candidate. Everything runs locally. The feed demonstration still uses its own synthetic author. Keep real data and mainnet funds out of this pilot.
 
 ## Run the network

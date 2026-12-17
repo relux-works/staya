@@ -158,7 +158,7 @@ public struct Passport: Codable, Sendable {
   }
 }
 
-let walletReference = "4fa3187dc51c8c8fcb70209fdea32fe2421d9974"
+let walletReference = "f02d1d2191d0d79ddfcf8cf13c6d415ad224ab9c"
 
 extension Publication {
   // The placing operator supplies the full ledger walk. The client additionally

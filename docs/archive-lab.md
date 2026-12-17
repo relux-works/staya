@@ -25,6 +25,8 @@ A failure exits with status 2. `ARCHIVE_GAP` reports the missing sequence number
 
 ## Evidence and transport
 
+Personal wallet posts require specific [archive consent](publishing.md). Their public admission proofs are retrieved and verified separately at `lab/admissions/{event_id}`. A retained proof accompanies its associated archive and does not place the event in the local relay. The older shared test writer has a separate fixture rule.
+
 The signed `staya-lab-archive-head/1` payload commits the scope, publisher, operator, assignment digest, regtest genesis, retention label, ordered entries, distinct event count and SHA-256 of the concatenated sorted unique binary IDs. The signed kind 1 event has a single `["staya-archive-head","1",SHA256(JCS(payload))]` tag. The directory and archive announcements stay outside the data stream. An entry includes its sequence, SLSC root, announcement ID, receipt and four typed content locators with digests and sizes. At most 256 segments are admitted in this lab. The [archive descriptor](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/schemas/archive.schema.json) and the exploratory 38-byte SLSC payload remain unchanged.
 
 | GET route under `/staya/v1/` | Content |

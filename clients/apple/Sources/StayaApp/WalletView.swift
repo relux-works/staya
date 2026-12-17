@@ -251,6 +251,7 @@ struct WalletView: View {
         .id(family.ownerID)
     }
     if !family.awaitingReceipt {
+      PostingKeys(family: family)
       DirectSection(family: family).id(family.ownerID)
       Section("Private sighting reports") {
         Button("Read both inboxes", systemImage: "envelope") { model.checkInbox() }

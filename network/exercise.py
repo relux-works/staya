@@ -30,7 +30,7 @@ def check():
         try:
             conn.request("GET", "/", headers={"Accept": "application/nostr+json"})
             info = json.loads(conn.getresponse().read())
-            require(info["pubkey"] == public(site), "NIP-11 identity")
+            require(info["self"] == public(site) and info["self"] != info["pubkey"], "NIP-11 identity")
         finally:
             conn.close()
     require(tips[0] == tips[1], "node disagreement")

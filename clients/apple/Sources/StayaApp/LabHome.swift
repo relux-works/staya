@@ -8,7 +8,9 @@ struct LabHome: View {
   @State private var home = WalletModel()
   var body: some View {
     TabView {
-      FeedView().tabItem { Label("Walks", systemImage: "leaf") }
+      FeedView().id(home.family?.ownerID ?? "demonstration").tabItem {
+        Label("Walks", systemImage: "leaf")
+      }
       WalletView().tabItem { Label("Wallet", systemImage: "wallet.pass") }
       CollarView().tabItem { Label("Rescue", systemImage: "pawprint") }
       ArchiveView().tabItem { Label("Archives", systemImage: "archivebox") }
@@ -73,6 +75,8 @@ final class WalletModel {
   func report(_ e: Error) {
     if let error = e as? IdentityError {
       notice = error.localizedDescription
+    } else if case LabError.rejected(let reason) = e {
+      notice = reason
     } else if e is LabError {
       notice = "A signing or network binding check failed."
     } else {
@@ -180,12 +184,38 @@ final class WalletModel {
 
   func submit(_ transform: @escaping (Household) async throws -> Household) {
     guard let family else { return }
+    guard family.queuedPost == nil else {
+      notice = "Resolve the pending public note in Walks first."
+      return
+    }
     perform {
       var current = family
       if !family.awaitingReceipt {
         current = try family.applying(try await self.client.leases(for: family))
       }
       try await self.send(try await transform(current))
+    }
+  }
+
+  func sendPost(
+    _ text: String, mirror: Bool, archive: Bool, clear: Bool = false,
+    completed: @escaping @MainActor () async -> Void
+  ) {
+    guard let family, let vault, let active else { return }
+    perform {
+      if clear {
+        self.family = try await self.client.clearPost(family, vault: vault, file: active)
+        self.notice = "Pending request cleared. Public copies can remain."
+      } else {
+        var next = family
+        if family.queuedPost == nil {
+          next = try family.applying(try await self.client.leases(for: family))
+          next = try next.queuePost(text, to: .ge, mirror: mirror, archive: archive, consent: true)
+        }
+        self.family = try await self.client.flushPost(next, vault: vault, file: active)
+        self.notice = "Verified the signed Vake receipt."
+      }
+      await completed()
     }
   }
 
