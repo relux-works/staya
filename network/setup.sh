@@ -4,10 +4,20 @@ set -eu
 umask 077
 cd "$(dirname "$0")/.."
 mkdir -p .temp
+if [ -n "${STAYA_OFFLINE_WHEELS:-}" ]; then
+    test -d "$STAYA_OFFLINE_WHEELS" && test -n "${STAYA_PROOF_INPUT:-}" && test -d "$STAYA_PROOF_INPUT" || {
+        echo "Missing offline dependencies." >&2; exit 1;
+    }
+    export PIP_CONFIG_FILE=/dev/null
+fi
 python3.13 -I -m venv .temp/network-env
 source_root=$(.temp/network-env/bin/python3 -I -B network/proof_source.py --install)
+set --
+if [ -n "${STAYA_OFFLINE_WHEELS:-}" ]; then
+    set -- --no-index --find-links "$STAYA_OFFLINE_WHEELS"
+fi
 .temp/network-env/bin/python3 -I -m pip --disable-pip-version-check install \
-    --require-hashes --only-binary=:all: -r network/requirements.txt -r "$source_root/tools/requirements-ci.txt"
+    --require-hashes --only-binary=:all: "$@" -r network/requirements.txt -r "$source_root/tools/requirements-ci.txt"
 
 if [ -n "${NAMECOIN_BIN:-}" ]; then
     test -x "$NAMECOIN_BIN/namecoind" && test -x "$NAMECOIN_BIN/namecoin-cli"
@@ -25,6 +35,10 @@ case "$(uname -s)-$(uname -m)" in
 esac
 name="namecoin-28.0-$platform.tar.gz"
 if [ ! -e ".temp/$name" ]; then
+    if [ -n "${STAYA_OFFLINE_WHEELS:-}" ]; then
+        echo "Missing offline Namecoin archive." >&2
+        exit 1
+    fi
     curl -fLsS --retry 2 "https://www.namecoin.org/files/namecoin-core/namecoin-core-28.0/$name" -o ".temp/$name.part"
     mv ".temp/$name.part" ".temp/$name"
 fi

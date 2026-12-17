@@ -24,6 +24,8 @@ The Apple wallet signs ML-DSA-65 statements and regtest name transactions on the
 
 ## Run the network
 
+For a clean, separate Mac lab see [the offline kit](tools/offline/README.md). Its packaged app uses its own wallet directory and ports 36760–36773. It can run alongside the workspace lab. The archive contains no pre-enrolled accounts or chain state. Native Python 3.13 remains a prerequisite.
+
 Use an Apple Silicon Mac or x86_64 Linux with Python 3.13. Initial setup downloads pinned dependencies to `.temp/`. Subsequent runs can start offline. Use only disposable test notes.
 
 ```sh
@@ -58,6 +60,9 @@ Open `build/staya.html` in a browser. Try hiding the Vake copy of the shared pos
 The [technical portal](https://relux-works.github.io/staya-landing/spec/) serves the English specification. Application-specific changes go through [staya-spec](https://github.com/relux-works/staya-spec). Reusable wire, identity and authority changes go through [seallink-spec](https://github.com/relux-works/seallink-spec).
 
 ## Tools
+
+- `bash tools/build-offline-kit.sh` builds an Apple Silicon ZIP and SHA-256 file under `build/` from a clean Git tree. Run `sh network/setup.sh` on the builder first to cache the digest-pinned reference inputs and Namecoin archive. The builder uses the standard Xcode toolchain and Python 3.13. The development-only `--staged` option uses the exact Git index tree.
+- `bash tools/check-offline-kit.sh build/Staya-Offline-<tree>.zip` exercises an extracted kit with a temporary home, damage detection, the offline runtime, five native checks, a service restart, archive import and recovery with the original site stopped. Use a locally built ZIP and run `sh clients/apple/prepare.sh` on the developer Mac first. Evidence stays under `.temp/offline-verify.*`. The exercise fails before starting a second offline lab on occupied ports.
 
 - `network/staya anchor ge` mines a public regtest snapshot. `network/staya replicate ge` transfers the signed stream to the other local store. `network/staya rebuild ge --via am` verifies and writes the export under `.temp/regtest/am/rebuild/ge/`. Swap the site labels to reverse direction.
 

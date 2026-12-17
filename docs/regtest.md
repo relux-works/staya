@@ -16,6 +16,8 @@ One supervisor manages six children. Each operator has a separate HTTP process, 
 
 ## Bootstrap and lifecycle
 
+The [offline Mac kit](../tools/offline/README.md) uses a different port range and separate application support directory. Build with `bash tools/build-offline-kit.sh` after obtaining the standard setup inputs. Set `STAYA_LOCAL_WHEELS` to a local directory containing the seven pinned arm64 and universal wheels to avoid a package-index lookup at build time. `STAYA_C_SOURCES` may point to the two pinned C source tarballs. `STAYA_NC_COPYING` may supply the [nc28.0 license](https://github.com/namecoin/namecoin-core/blob/nc28.0/COPYING). The final package carries its own inputs. At runtime the launcher supplies `STAYA_OFFLINE_WHEELS` and `STAYA_PROOF_INPUT` to setup. Installation must fail if a required input is missing.
+
 For [registered public posts](publishing.md) the Vake relay verifies the actor's selected Nostr transport binding and the connection key. The service publishes its NIP-11 identity under `self`. The administrative `pubkey` has a separate role. The shared fixture writer remains available in the demonstration flow.
 
 The [wallet pilot](identity-lab.md) adds separate holder-controlled names and signed profile records to the synthetic operator setup. The original service appointments and shared feed author retain fixture status. Network setup also installs and checks the pinned SealLink candidate. The isolated identity exercise uses `STAYA_LAB_BASE=35760`.

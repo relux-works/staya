@@ -4,6 +4,18 @@ import Testing
 
 @testable import StayaCore
 
+// Only the three explicit loopback profiles are selectable. The packaged
+// bundle has priority and never shares the workspace wallet directory.
+@Test func isolatedPackagePaths() {
+  #expect(Site.basePort(portableBundle: true, override: "35760") == 36760)
+  #expect(Site.basePort(portableBundle: false, override: "35760") == 35760)
+  #expect(Site.basePort(portableBundle: false, override: "36760") == 36760)
+  #expect(Site.basePort(portableBundle: false, override: "443") == 34760)
+  #expect(Site.basePort(portableBundle: false, override: nil) == 34760)
+  #expect(Set([34760, 35760, 36760].map { WalletFile.walletPath(base: $0) }).count == 3)
+  #expect(Site.ge.port + 10 == Site.am.port)
+}
+
 // A password-protected file supports restart with the same approved request.
 // Seal again with a fresh nonce. Reject wrong passwords, modified bytes and cleartext.
 @Test func encryptedWalletRoundTrip() throws {

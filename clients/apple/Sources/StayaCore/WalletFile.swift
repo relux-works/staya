@@ -74,10 +74,18 @@ public struct WalletFile: Sendable {
     let root = try FileManager.default.url(
       for: .applicationSupportDirectory, in: .userDomainMask,
       appropriateFor: nil, create: true)
-    let dir = root.appendingPathComponent("works.relux.staya.lab/wallets", isDirectory: true)
+    let dir = root.appendingPathComponent(walletPath(base: Site.base), isDirectory: true)
     try FileManager.default.createDirectory(
       at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     return dir
+  }
+
+  static func walletPath(base: Int) -> String {
+    switch base {
+    case 36760: return "works.relux.staya.lab.offline/wallets"
+    case 35760: return "works.relux.staya.lab.tests/wallets"
+    default: return "works.relux.staya.lab/wallets"
+    }
   }
 
   public static func write(_ bytes: Data, to url: URL) throws {

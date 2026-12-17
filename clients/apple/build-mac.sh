@@ -12,6 +12,8 @@ cp .vendor/secp256k1-0.6.0/COPYING "$out/Contents/Resources/libsecp256k1-LICENSE
 cp .vendor/mldsa-native-2.1.0/LICENSE "$out/Contents/Resources/mldsa-native-LICENSE.txt"
 cp ThirdPartyNotices.txt "$out/Contents/Resources/ThirdPartyNotices.txt"
 cp "$bin/Staya" "$out/Contents/MacOS/Staya"
+# Strip local compiler paths before applying the final bundle signature.
+/usr/bin/strip -S -x "$out/Contents/MacOS/Staya"
 cat > "$out/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
