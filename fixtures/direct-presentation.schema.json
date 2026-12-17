@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:staya:direct-presentation:1",
+  "title": "Staya direct presentation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "subject",
+    "recipient",
+    "section",
+    "revision",
+    "purpose",
+    "commitment",
+    "proof_ref"
+  ],
+  "properties": {
+    "subject": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "recipient": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "section": {
+      "type": "string",
+      "enum": [
+        "care-sheet",
+        "payee",
+        "medical-extract"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "commitment": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "proof_ref": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    }
+  }
+}

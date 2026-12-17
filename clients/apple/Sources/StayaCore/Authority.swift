@@ -4,7 +4,7 @@ import Foundation
 // The mobile wallet commits its own selected scope directory. The Python
 // operator independently reconstructs it and generates 4A inclusion paths.
 enum CertTree {
-  private static let defaults: [[UInt8]] = {
+  static let defaults: [[UInt8]] = {
     var d = [LabHash.tag("seallink-smt-empty/1", [])]
     for i in 0..<256 { d.append(LabHash.tag("seallink-smt-node/1", d[i] + d[i])) }
     return d
@@ -119,6 +119,7 @@ struct Identity: Codable, Sendable {
   var registration: Outpoint?
   var scheduled = [Outpoint]()
   var records = [SignedRecord]()
+  var openings: [String: PrivateOpening]?
 
   init(handle: String, display: String, pet: Bool) throws {
     guard handle.wholeMatch(of: /[a-z0-9][a-z0-9-]{0,23}/) != nil,

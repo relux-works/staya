@@ -39,6 +39,13 @@ enum ReportEnvelope {
   }
 
   static func seal(_ note: Sighting, to inbox: String) throws -> String {
+    try sealData(
+      JSONEncoder().encode(note), to: inbox, recipient: note.recipient, type: "staya-sighting/1")
+  }
+
+  static func sealData(_ plain: Data, to inbox: String, recipient: String, type: String) throws
+    -> String
+  {
     let target = try P256.KeyAgreement.PublicKey(
       x963Representation: Data(canonical: inbox, length: 65))
     let sender = P256.KeyAgreement.PrivateKey()
@@ -48,25 +55,27 @@ enum ReportEnvelope {
       "y": .text(Data(point[33...64]).url64),
     ]
     let header: Wire = [
-      "alg": "ECDH-ES", "enc": "A256GCM", "typ": "staya-sighting/1", "kid": .text(note.recipient),
+      "alg": "ECDH-ES", "enc": "A256GCM", "typ": .text(type), "kid": .text(recipient),
       "epk": epk,
     ]
     let protected = try Data(header.bytes()).url64
     let shared = try sender.sharedSecretFromKeyAgreement(with: target)
     let box = try AES.GCM.seal(
-      JSONEncoder().encode(note), using: key(shared), authenticating: Data(protected.utf8))
+      plain, using: key(shared), authenticating: Data(protected.utf8))
     let nonce = box.nonce.withUnsafeBytes { Data($0) }
     return [protected, "", nonce.url64, box.ciphertext.url64, box.tag.url64].joined(separator: ".")
   }
 
-  static func open(_ envelope: String, with owner: Identity) throws -> Sighting {
-    guard envelope.utf8.count <= 12288 else { throw LabError.malformed }
+  static func openData(_ envelope: String, with owner: Identity, type: String, limit: Int) throws
+    -> Data
+  {
+    guard envelope.utf8.count <= limit else { throw LabError.malformed }
     let fields = envelope.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
     guard fields.count == 5, fields[1].isEmpty else { throw LabError.malformed }
     let raw = try Data(canonical: fields[0], length: fields[0].utf8.count * 6 / 8)
     let header = try JSONDecoder().decode(Wire.self, from: raw)
     guard case .object(let props) = header, props.count == 5, header["alg"] == "ECDH-ES",
-      header["typ"] == "staya-sighting/1", header["kid"]?.string == owner.id,
+      header["typ"]?.string == type, header["kid"]?.string == owner.id,
       header["enc"] == "A256GCM", let epk = header["epk"], case .object(let coords) = epk,
       coords.count == 4,
       epk["kty"] == "EC", epk["crv"] == "P-256", let x = epk["x"]?.string, let y = epk["y"]?.string
@@ -79,7 +88,11 @@ enum ReportEnvelope {
       nonce: AES.GCM.Nonce(data: Data(canonical: fields[2], length: 12)),
       ciphertext: Data(canonical: fields[3], length: fields[3].utf8.count * 6 / 8),
       tag: Data(canonical: fields[4], length: 16))
-    let plain = try AES.GCM.open(box, using: key(shared), authenticating: Data(fields[0].utf8))
+    return try AES.GCM.open(box, using: key(shared), authenticating: Data(fields[0].utf8))
+  }
+
+  static func open(_ envelope: String, with owner: Identity) throws -> Sighting {
+    let plain = try openData(envelope, with: owner, type: "staya-sighting/1", limit: 12288)
     let note = try JSONDecoder().decode(Sighting.self, from: plain)
     guard note.type == "staya-sighting/1", note.recipient == owner.id, !note.text.isEmpty,
       note.text.utf8.count <= 2400, note.revision > 0

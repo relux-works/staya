@@ -121,6 +121,10 @@ def certs(pub, *, check=False):
         s = p["subject"]
         if p["statement_kind"] == "profile-section":
             if s["section_kind"] in PRIVATE:
+                expected = (
+                    "org.staya.pet/care" if name.startswith("id/staya-p-") else "org.staya.person/receiving"
+                )
+                require(s["section_kind"] == expected, "PROFILE_MISMATCH")
                 require(s["visibility"] == "private" and "body" not in rec and "locators" not in p)
             else:
                 section = RESCUE if name.startswith("id/staya-p-") else PERSON
@@ -446,6 +450,36 @@ class Subject:
                 item["detached"] = self.bundle["detached_proofs"][key]
             result.append(item)
         return list(reversed(result))
+
+    def private_section_proof(self):
+        """Return a public inclusion or absence proof, without taking an opening as input."""
+        section = (
+            "org.staya.pet/care" if self.name.startswith("id/staya-p-") else "org.staya.person/receiving"
+        )
+        result = {
+            "subject": self.summary(),
+            "controllers": self.ancestry()
+            + [
+                {k: self.publication[k] for k in ("controller", "roles", "detached") if k in self.publication}
+            ],
+            "manifest": self.publication["manifest"],
+        }
+        scope = sv.scope_key_v2(
+            {
+                "type": "seallink-statement/2",
+                "statement_kind": "profile-section",
+                "subject": {"section_kind": section},
+            }
+        )
+        key = "cert:" + scope
+        leaves = {}
+        for record, cert in self.records:
+            proof = cert["proof"]
+            if proof["key_str"] == key:
+                self.selected(section)
+                return dict(result, cert=cert, statement=record["envelope"])
+            leaves[proof["key_str"]] = proof["value"]
+        return dict(result, cert={"head": self.records[0][1]["head"], "proof": sl.smt_prove(leaves, key)})
 
     def summary(self):
         return {

@@ -3,6 +3,12 @@ import Foundation
 // This pilot supports genesis and the complete SPEC-03 row 7b only. The
 // operator additionally checks which records the full nodes actually selected.
 struct ControllerStep: Codable, Sendable {
+  static func verifyPath(_ path: [ControllerStep], actor: String, epoch: Int) throws {
+    guard epoch > 0, epoch == path.count else { throw LabError.signature }
+    try path[0].genesis(actor: actor)
+    for (previous, next) in zip(path, path.dropFirst()) { try next.verify(after: previous) }
+  }
+
   let controller: Wire
   let roles: Wire
   let detached: Wire?

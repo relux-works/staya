@@ -165,9 +165,7 @@ extension Publication {
   // checks the signed bytes and recomputes the complete small directory locally.
   func check(actor: String, epoch: Int, ancestry: [ControllerStep] = []) throws {
     let path = ancestry + [ControllerStep(self)]
-    guard epoch == path.count else { throw LabError.signature }
-    try path[0].genesis(actor: actor)
-    for (previous, next) in zip(path, path.dropFirst()) { try next.verify(after: previous) }
+    try ControllerStep.verifyPath(path, actor: actor, epoch: epoch)
     try checkContents(actor: actor, epoch: epoch)
   }
 

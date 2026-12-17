@@ -12,6 +12,8 @@ mkdir -p "$root/work" "$root/home" "$root/cache" "$root/tmp" "$root/config"
 echo "Evidence: $root"
 # Copy only the source trees consumed by this run. Never copy a wallet or node.
 cp -R network fixtures "$root/work/"
+mkdir -p "$root/work/tools"
+cp tools/check-opening.py "$root/work/tools/"
 mkdir -p "$root/work/clients/apple" "$root/work/.temp"
 cp -R clients/apple/Sources clients/apple/Tests clients/apple/Package.swift clients/apple/prepare.sh "$root/work/clients/apple/"
 cp -R .temp/authority "$root/work/.temp/"
@@ -36,12 +38,16 @@ cd "$root/work/clients/apple"
 sh prepare.sh
 trap 'lab down' EXIT
 lab up
-export STAYA_FAMILY=1 STAYA_RECOVERY=1 STAYA_WALLET=1 STAYA_NETWORK=1 STAYA_SIGHTING=1 STAYA_WEBCRYPTO=1
+export STAYA_FAMILY=1 STAYA_RECOVERY=1 STAYA_WALLET=1 STAYA_NETWORK=1 STAYA_SIGHTING=1 STAYA_WEBCRYPTO=1 STAYA_DIRECT=1
 if ! swift test --scratch-path "$root/swift" --jobs 4 --no-parallel >"$root/swift.log" 2>&1; then
     tail -35 "$root/swift.log"
     exit 1
 fi
-tail -25 "$root/swift.log"
+grep -E 'Test .* (passed|skipped)|Test run with' "$root/swift.log"
+if grep -q 'Test .* skipped' "$root/swift.log"; then
+    echo "An integration test was skipped." >&2
+    exit 1
+fi
 lab down
 lab up
 lab status

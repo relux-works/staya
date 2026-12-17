@@ -27,6 +27,15 @@ func transferAndReopen() async throws {
       handle: handle, display: "Lee", publish: true, authorizeRenewals: true),
     vault: newKey, file: newFile)
   seller = try seller.applying(try await network.leases(for: seller))
+  // A preexisting direct copy stays with its recipient. The new controller
+  // must publish a fresh extract to make any new current claim.
+  let marker = UUID().uuidString
+  let draft = DirectDraft(
+    kind: .care, handle: handle, purpose: "Visit", fields: ["routine": marker])
+  seller = try await network.resume(
+    seller.commitSection(draft, consent: true), vault: oldKey, file: oldFile)
+  let retained = try recipient.openSection(await seller.exportSection(.care, consent: true))
+  #expect(try await retained.status(site: .ge) == .current)
   let current = seller
   let previous = try #require(current.pet)
   let tag = try current.collar(instance: current.tagIDs[0])
@@ -47,6 +56,7 @@ func transferAndReopen() async throws {
   let fresh = try #require(before.incoming?.animal)
   for (body, subject) in [(try request.encoded, previous), (try signed.encoded, fresh)] {
     let text = String(decoding: body, as: UTF8.self)
+    #expect(!text.contains(marker) && !text.contains(retained.opening.salt))
     for secret in [subject.seed, subject.recovery, recipient.owner.seed, current.owner.seed] {
       #expect(!text.contains(secret.base64EncodedString()))
     }
@@ -129,6 +139,9 @@ func transferAndReopen() async throws {
   try newKey.save(accepted, to: newFile)
   #expect(accepted.petID == previous.id)
   #expect(accepted.pet?.epoch == 2)
+  #expect(accepted.section(.care) == nil)
+  #expect(try await retained.status(site: .ge) == .differentController)
+  #expect(retained.fields["routine"] == marker)
   #expect(accepted.pet?.registration == previous.registration)
   #expect(try accepted.collar(instance: accepted.tagIDs[0]) == tag)
   let successorView = try await network.passport(tag, site: .am)

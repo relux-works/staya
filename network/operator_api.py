@@ -179,6 +179,11 @@ def run(site):
                         reference=authority.REVISION,
                     ),
                 )
+            if route.startswith(base + "lab/section/"):
+                authority.require(self.path == route, "INVALID_REQUEST", 400)
+                name = authority.actor_name(route.removeprefix(base + "lab/section/"))
+                subject = authority.Subject(site, name, authority.observe_view(site, [name]))
+                return self.reply(200, subject.private_section_proof())
             if route.startswith(base + "lab/person/"):
                 name = authority.actor_name("id/staya-u-" + route.removeprefix(base + "lab/person/"))
                 subject = authority.Subject(site, name, authority.observe_view(site, [name]))

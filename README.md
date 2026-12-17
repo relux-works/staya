@@ -10,6 +10,8 @@ Register a person and a pet with separate local keys, confirm a second manager i
 
 Two holders can also [transfer control of a pet profile](docs/identity-lab.md#transfer-control-between-wallets) using separate encrypted wallets. The original registration, actor and active tags survive the change. New control and recovery keys take effect together.
 
+The wallet can [share a care sheet or synthetic payee instructions](docs/identity-lab.md#share-a-private-extract) as a file encrypted to one registered person. Check a retained copy against either operator. This direct presentation needs no grant. Payments and delegated reads are outside the pilot.
+
 The Apple wallet signs ML-DSA-65 statements and regtest name transactions on the client. Operators verify the selected public proofs against mined names using a pinned SealLink 4A candidate. Everything runs locally. The feed demonstration still uses its own synthetic author. Keep real data and mainnet funds out of this pilot.
 
 ## Run the network
@@ -50,6 +52,7 @@ The [technical portal](https://relux-works.github.io/staya-landing/spec/) serves
 ## Tools
 
 - `sh tools/check-identity.sh` runs native signature, encrypted storage and network checks on a separate pair of disposable nodes. It prints the local evidence directory. No graphical tests.
+- The same driver runs `tools/check-opening.py` through a private pipe on synthetic data. The CLI replays a submitted extract against SealLink 4A and [the pinned Staya presentation schema](fixtures/direct-presentation.schema.json). It prints only the result. See the [local invocation](docs/identity-lab.md#reproducible-checks).
 - `.temp/network-env/bin/python3 -I network/proof_source.py` checks the downloaded SealLink source set against its SHA-256 lock and prints the path. Setup installs these inputs and pinned schema dependencies under `.temp/`.
 
 - `node tools/lab.mjs check` verifies the fixture digest, signed-event IDs, scope selection, expected ordered projections, interruption and retry examples. It writes a short report to stdout. The pinned specification runner verifies BIP-340 signatures. The offline viewer accepts only the exact prechecked corpus.
