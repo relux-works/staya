@@ -72,6 +72,8 @@ The [technical portal](https://relux-works.github.io/staya-landing/spec/) serves
 
 ## Tools
 
+The Apple Silicon kit includes an optional **Test WebSeed and BitTorrent.command** for macOS 15+. Run **Archive public posts.command** first. A builder supplying offline inputs can set `STAYA_LOCAL_WHEELS` to the combined pinned wheel directory, `STAYA_SWARM_NOTICES` to the three matching upstream license files and `STAYA_NC_COPYING` to the nc28.0 license. The builder checks the same hashes in both modes.
+
 - `bash tools/build-offline-kit.sh` builds an Apple Silicon ZIP and SHA-256 file under `build/` from a clean Git tree. Run `sh network/setup.sh` on the builder first to cache the digest-pinned reference inputs and Namecoin archive. The builder uses the standard Xcode toolchain and Python 3.13. The development-only `--staged` option uses the exact Git index tree.
 - `bash tools/check-offline-kit.sh build/Staya-Offline-<tree>.zip` exercises an extracted kit with a temporary home, damage detection, the offline runtime, five native checks, a service restart, archive import and recovery with the original site stopped. Use a locally built ZIP and run `sh clients/apple/prepare.sh` on the developer Mac first. Evidence stays under `.temp/offline-verify.*`. The exercise fails before starting a second offline lab on occupied ports.
 

@@ -71,12 +71,32 @@ else
 fi
 "$py" -I -m pip --disable-pip-version-check download --dest "$inputs/wheels" --require-hashes \
     --only-binary=:all: "$@" -r network/requirements.txt -r "$authority/tools/requirements-ci.txt"
+# Pin the optional provider for its target Mac. The base installation still
+# runs on macOS 14 and never imports libtorrent unless explicitly requested.
+"$py" -I -m pip --disable-pip-version-check download --dest "$inputs/wheels" --require-hashes \
+    --platform macosx_15_0_arm64 --python-version 3.13 --abi cp313 --implementation cp \
+    --no-deps --only-binary=:all: "$@" -r network/requirements-swarm.txt
+include_notice() {
+    local path="$inputs/$1"
+    if [ -n "${STAYA_SWARM_NOTICES:-}" ]; then
+        cp "$STAYA_SWARM_NOTICES/$1" "$path"
+    else
+        curl --proto '=https' --fail -LsS --retry 2 "$2" -o "$path"
+    fi
+    echo "$3  $path" | shasum -a 256 -c -
+}
+include_notice libtorrent-2.0.15-LICENSE.txt https://raw.githubusercontent.com/arvidn/libtorrent/v2.0.15/LICENSE \
+    34c359bb2297512ec3de21952ac668f1d981514fd63361ffdcca85294127ef6b
+include_notice Boost-LICENSE_1_0.txt https://www.boost.org/LICENSE_1_0.txt \
+    c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566
+include_notice OpenSSL-3.6.4-LICENSE.txt https://raw.githubusercontent.com/openssl/openssl/openssl-3.6.4/LICENSE.txt \
+    7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a
 cp -R network fixtures "$inputs/"
 cp tools/offline/manage.py "$inputs/"
 cp tools/offline/README.md "$kit/README.md"
-cp docs/{identity-lab,archive-lab,publishing,circles,regtest}.md "$kit/Guides/"
+cp docs/{identity-lab,archive-lab,publishing,circles,regtest,regtest-reader,distribution}.md "$kit/Guides/"
 cp clients/apple/README.md "$kit/Guides/apple.md"
-for pair in "Start Staya:start" "Status Staya:status" "Stop Staya:stop" "Archive public posts:archive" "Verify kit:verify"; do
+for pair in "Start Staya:start" "Status Staya:status" "Stop Staya:stop" "Archive public posts:archive" "Test WebSeed and BitTorrent:swarm" "Verify kit:verify"; do
     dest="$kit/${pair%:*}.command"
     cat > "$dest" <<'PRELUDE'
 #!/bin/sh

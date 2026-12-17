@@ -108,8 +108,18 @@ def main():
         raise SystemExit("Use an Apple Silicon Mac with native Python 3.13.")
     os.umask(0o077)
     action = sys.argv[1:]
-    if action not in (["start"], ["start", "--services-only"], ["status"], ["stop"], ["archive"], ["verify"]):
-        raise SystemExit("Choose start, status, stop, archive or verify.")
+    if action not in (
+        ["start"],
+        ["start", "--services-only"],
+        ["status"],
+        ["stop"],
+        ["archive"],
+        ["swarm"],
+        ["verify"],
+    ):
+        raise SystemExit("Choose start, status, stop, archive, swarm or verify.")
+    if action == ["swarm"] and int(platform.mac_ver()[0].split(".")[0]) < 15:
+        raise SystemExit("The optional BitTorrent wheel requires macOS 15 or later.")
     revision, records = verify()
     if action == ["verify"]:
         return
@@ -138,6 +148,11 @@ def main():
                 subprocess.run(["/usr/bin/open", str(APP)], check=True)
         elif action == ["stop"]:
             lab("down")
+        elif action == ["swarm"]:
+            lab("status")
+            subprocess.run(["/bin/sh", "network/setup-swarm.sh"], cwd=runtime, env=env, check=True)
+            for publisher, reader in (("ge", "am"), ("am", "ge")):
+                lab("swarm", publisher, "--via", reader)
         elif action == ["archive"]:
             for publisher, reader in (("ge", "am"), ("am", "ge")):
                 lab("anchor", publisher)

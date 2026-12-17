@@ -1,12 +1,16 @@
 # Staya Offline Lab
 
-This kit is for an Apple Silicon Mac running macOS 14 or newer with a native Python 3.13 installation. It includes the Staya app, the two lab operators, two Nostr relays, the digest-pinned SealLink verifier inputs, seven Python wheels and the official Namecoin Core 28.0 archive. Python itself is a prerequisite. No Git checkout, Xcode build, package index or external operator is required to use the kit.
+This kit is for an Apple Silicon Mac running macOS 14 or newer with a native Python 3.13 installation. It includes the Staya app, the two lab operators, two Nostr relays, the digest-pinned SealLink verifier inputs, seven regular Python wheels, an optional libtorrent wheel for macOS 15+ and the official Namecoin Core 28.0 archive. Python itself is a prerequisite. No Git checkout, Xcode build, package index or external operator is required to use the kit.
 
 Keep the extracted folder together. Use **Verify kit.command** to check the local package contents and app signature. **Start Staya.command** prepares the local environment, starts the two nodes and both sites, then opens the app. The first launch creates a fresh test chain. **Status Staya.command** prints the two observations. **Stop Staya.command** stops the lab services. Quit the app separately. There is no login item.
 
 The app uses dedicated loopback ports 36760–36773. Its encrypted wallets, runtime and regtest chain are stored under `~/Library/Application Support/works.relux.staya.lab.offline/`. They survive shutdown and are separate from the workspace edition. Do not import a wallet or tag from a different test chain. An exported wallet file by itself cannot restore a deleted chain.
 
 ## Try the two sites
+
+New in this build, use explicit `staya/` names, choose the local sponsor or an existing exact regtest deposit, and inspect current statements between accounts. Try the [signed membership and shared-control paths](Guides/circles.md) and [manifest discovery](Guides/publishing.md). The native reader checks transaction inclusion directly against both packaged Namecoin nodes. Keep both nodes up for those checks. All keys and coins are for this disposable chain only.
+
+To test [WebSeed and BitTorrent](Guides/distribution.md), first start the network and run **Archive public posts.command**. On macOS 15 or newer run **Test WebSeed and BitTorrent.command**. It uses the included wheel and downloads the latest public segment through each mirror, verifies both peer paths and exits. A run consumes no external network capacity and creates no new archive transaction. A missing archive must be created first. The source-checkout commands in Guides are for developers.
 
 1. In Walks switch between Vake and Arabkir. The unauthenticated demonstration uses a publicly reproducible writer. Public fixture profiles have no production authority.
 2. In Wallet register a person and pet using invented names. Use a fresh test passphrase. Keep an encrypted backup after each change. Local names expire after 30 mined blocks. Limited pre-signed renewals are optional. Only explicit activity mines blocks.
