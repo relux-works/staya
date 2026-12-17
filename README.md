@@ -2,7 +2,19 @@
 
 One reader, two communities, replaceable operators. Start with a neighborhood in Tbilisi and another in Yerevan. Read either feed, bring them together and see which operator served each signed note.
 
-**Development preview.** This repository contains the architecture and an offline public-stream reader. The viewer uses synthetic records from [Staya 0.1.0-draft.2](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/spec/11-streams.md). Names, roles and assignments in the example have no production authority. Mobile distribution, live service bindings, posting, custody, messaging and field deployments are planned.
+**Development preview.** Run the [local network](docs/regtest.md) with two HTTP operators, two Nostr relays, two Namecoin Core 28.0 regtest nodes and a [native Swift client](clients/apple/README.md) for macOS or iOS Simulator. Or open the offline viewer below. Both use the [Staya draft.2](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/spec/11-streams.md) public stream shapes. The network uses real signatures and disposable regtest registrations. Its shared test author and synthetic appointments carry no production authority.
+
+## Run the network
+
+Use an Apple Silicon Mac or x86_64 Linux with Python 3.13. Initial setup downloads pinned dependencies to `.temp/`. Subsequent runs can start offline. Use only disposable test notes.
+
+```sh
+sh network/setup.sh
+network/staya up
+network/staya status
+```
+
+On macOS, from the repository root, run `(cd clients/apple && sh build-mac.sh)` and open `build/StayaLab.app`. The client reads both scopes and publishes to an explicit destination. Run `network/staya down` to stop the processes. See [network commands and data retention](docs/regtest.md) and [client build and Swift Testing](clients/apple/README.md).
 
 ## Run the reader
 
@@ -32,3 +44,4 @@ The [technical portal](https://relux-works.github.io/staya-landing/spec/) serves
 - `node tools/lab.mjs check` verifies the fixture digest, signed-event IDs, scope selection, expected ordered projections, interruption and retry examples. It writes a short report to stdout. The pinned specification runner verifies BIP-340 signatures. The offline viewer accepts only the exact prechecked corpus.
 - `node tools/lab.mjs build` runs the same checks and writes a portable standalone reader to `build/staya.html`. Generated HTML stays out of Git.
 - `mkdir -p build && dot -Tsvg diagrams/graphviz/operator-boundaries.dot -o build/operators.svg` renders a view with Graphviz. See the [diagram instructions](diagrams/README.md) for the second view.
+- `network/staya check` exercises the two running operators, adds test notes, interrupts the Georgian service, resumes it and mines public archives. Receipts and logs stay under `.temp/regtest/`. The Swift tests use the native networking layer with no UI automation.

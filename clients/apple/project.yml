@@ -1,0 +1,33 @@
+name: StayaLab
+options:
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  StayaKit:
+    path: .
+targets:
+  StayaLab:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/StayaApp
+      - path: ThirdPartyNotices.txt
+        buildPhase: resources
+    dependencies:
+      - package: StayaKit
+        product: StayaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: works.relux.staya.lab
+        PRODUCT_NAME: StayaLab
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Staya Lab
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+schemes:
+  StayaLab:
+    build:
+      targets:
+        StayaLab: all

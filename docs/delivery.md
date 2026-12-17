@@ -22,4 +22,4 @@ Start with the [published field scenarios](https://github.com/relux-works/staya-
 
 ## Current evidence
 
-The lab performs deterministic local projection and destination planning. It bundles no operator account, signing secret or live source. Its fixture integrity is checked against the published source. The local availability switches simulate a missing feed. Independent storage, real posting, mobile packaging and the remaining field gates are open.
+The offline viewer performs deterministic projection and destination planning. The [loopback lab](regtest.md) runs the M1 HTTP and WebSocket path in separate processes with a native consumer. It also demonstrates a subset of M5 on disposable Namecoin nodes. The relay mirror is one-way and explicitly opt-in. The native iOS app runs on a simulator. Neither independent administration nor current SealLink product authority is established. M2 through M5, a second independent live client and device distribution remain open.

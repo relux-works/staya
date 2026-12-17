@@ -6,7 +6,7 @@ A family in Georgia manages a pet profile. A finder in Armenia scans the same pu
 
 Three different identities participate in this flow. The pet retains a portable actor and registration. Each human signs with their own role and device. An operator is an appointed service actor for a specific scope. A community may replace the service while preserving its rooms. The same service may host multiple communities. A service identity is never a shortcut to membership.
 
-The first executable scenario concentrates on the public feed. Two synthetic operators serve a room with the same local slug. The client checks the pinned corpus, projects each eligible source, combines identical public events and retains the permitted origins. All actual network selection, consent and signing are future integration points.
+The offline scenario concentrates on a public feed. Two synthetic operators serve a room with the same local slug. The client checks the pinned corpus, projects each eligible source, combines identical public events and retains the permitted origins. The [network development kit](regtest.md) exercises HTTP, opt-in mirror delivery, native signing and regtest commitments. Its authority inputs remain test-only.
 
 ## System boundaries
 
@@ -31,7 +31,7 @@ These are ownership boundaries. A small operator can start with a single API pro
 | [seallink-core-rs](https://github.com/relux-works/seallink-core-rs) | Shared typed observation boundary. Planned client-side proof validation and key-handle adapters for both native platforms. |
 | [seallink-go](https://github.com/relux-works/seallink-go) | Byte-address checking, then independent server verification and CLI. |
 | [seallink-infra](https://github.com/relux-works/seallink-infra) | Read-only mirrors, historical observers, sponsor and renewal operations, witness service. |
-| This repository | The reader in `web/`, approved synthetic inputs in `fixtures/`, checks in `tools/`. Planned `clients/ios`, `clients/android`, `services/api`, `services/relay-policy`, `services/archive`, `services/delivery`, `console` and `deploy/reference` share one release history. |
+| This repository | The reader in `web/`, approved synthetic inputs in `fixtures/`, checks in `tools/`, native app in `clients/apple/` and the loopback stack in `network/`. Planned Android, production operator services, private delivery and console share one release history. |
 
 The design follows Swarma's [authority boundary](https://github.com/relux-works/swarma-docs/blob/dac2201adb3e956685cd67d5c5cf10c04986401d/book/ru/06-granty.md) and [independent retrieval model](https://github.com/relux-works/swarma-docs/blob/dac2201adb3e956685cd67d5c5cf10c04986401d/book/ru/27-socialnyj-sloj.md). The pinned SealLink specification owns wire semantics. Reuse the current public [SealLink authority model](https://github.com/relux-works/seallink-spec/blob/9abfe735c417efbc908a0e4c7a40f26bf2eabf57/spec/SPEC-00-architecture.md). Staya refines relationships and application data in the [community chapter](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/spec/02-communities.md). Use [the dependency table](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/DEPENDENCIES.md) for pending integration gates. Prototype examples exercise only the declared public stream subset.
 

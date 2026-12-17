@@ -1,0 +1,6 @@
+.vendor/
+*.xcodeproj/
+Package.resolved
+DerivedData/
+.build/
+.swiftpm/

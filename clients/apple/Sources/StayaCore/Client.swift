@@ -1,0 +1,125 @@
+import Foundation
+
+public struct LabClient: Sendable {
+  public init() {}
+
+  private func get<T: Decodable>(_ site: Site, _ path: String) async throws -> T {
+    let url = URL(string: "http://127.0.0.1:\(site.port)/staya/v1/" + path)!
+    let request = URLRequest(
+      url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+    let (data, response) = try await URLSession.shared.data(for: request)
+    guard let http = response as? HTTPURLResponse, http.url == url,
+      http.value(forHTTPHeaderField: "X-Staya-Lab") == "synthetic"
+    else {
+      throw LabError.wrongSource
+    }
+    if http.statusCode == 409 { throw LabError.stale }
+    guard http.statusCode == 200 else { throw LabError.unexpected }
+    return try JSONDecoder().decode(T.self, from: data)
+  }
+
+  public func load(_ site: Site, after prior: PublicStream? = nil) async throws -> PublicStream {
+    let directory: Directory = try await get(site, "bootstrap")
+    try directory.observation.check(directory.network, directory.genesis)
+    guard directory.type == "staya-bootstrap/1", directory.entries.count == 1,
+      let a = directory.entries.first?.assignment, a.scope == site.scope, a.room == "walks",
+      a.operator == site.identity, a.revision == (site == .ge ? 3 : 7),
+      a.service_base == "https://\(site.rawValue).example/staya/v1",
+      a.relay == "wss://\(site.rawValue).example/relay",
+      a.mirror_origins == (site == .ge ? [] : [Site.ge.scope]),
+      a.policy_sha256 == "1fcb3422608b8283f0195624b777acebc9fcee7c26d81abb0bbd834f9d232f4f"
+    else {
+      throw LabError.wrongSource
+    }
+    var path =
+      "streams/\(a.scope)?revision=\(a.revision)&policy_sha256=\(a.policy_sha256)&audience=public&limit=10"
+    if let prior {
+      guard prior.site == site, prior.policy == a.policy_sha256, prior.revision == a.revision,
+        let cursor = prior.next
+      else { throw LabError.stale }
+      path += "&cursor=" + cursor
+    }
+    let page: Page = try await get(site, path)
+    try page.observation.check(page.network, page.genesis)
+    guard page.type == "staya-page/1", page.audience == "public", page.scope == a.scope,
+      page.policy_sha256 == a.policy_sha256, page.revision == a.revision,
+      page.operator == a.operator, page.items.count <= 10,
+      page.observation.block_hash == directory.observation.block_hash,
+      page.observation.height == directory.observation.height
+    else { throw LabError.wrongSource }
+    if let prior, prior.snapshot != page.snapshot { throw LabError.stale }
+    var cursors = prior?.cursors ?? []
+    if let cursor = page.next_cursor {
+      guard !page.items.isEmpty, cursors.insert(cursor).inserted else { throw LabError.stale }
+      _ = try parseHex(cursor, count: 24)
+    }
+    var items = prior?.items ?? []
+    var ids = Set(items.map { $0.event.id })
+    for item in page.items {
+      try item.validate(for: site)
+      guard ids.insert(item.event.id).inserted else { throw LabError.stale }
+      if let last = items.last?.event {
+        guard
+          last.created_at > item.event.created_at
+            || (last.created_at == item.event.created_at && last.id < item.event.id)
+        else {
+          throw LabError.stale
+        }
+      }
+      items.append(item)
+    }
+    return PublicStream(
+      site: site, observation: page.observation, items: items, snapshot: page.snapshot,
+      policy: a.policy_sha256, revision: a.revision, cursors: cursors, next: page.next_cursor)
+  }
+
+  public func publish(_ note: Note, to site: Site) async throws {
+    try Item(event: note, origin_scope: site.scope).validate(for: site)
+    let config = URLSessionConfiguration.ephemeral
+    config.timeoutIntervalForRequest = 8
+    let session = URLSession(configuration: config)
+    let ws = session.webSocketTask(with: URL(string: site.relay)!)
+    ws.maximumMessageSize = 131072
+    ws.resume()
+    defer {
+      ws.cancel(with: .normalClosure, reason: nil)
+      session.invalidateAndCancel()
+    }
+    // A bounded transport wait leaves the original signed intent available for reconciliation.
+    let timeout = Task {
+      try await Task.sleep(for: .seconds(12))
+      ws.cancel(with: .goingAway, reason: nil)
+    }
+    defer { timeout.cancel() }
+    let challenge = try await receive(ws)
+    guard challenge.count == 2, challenge[0] as? String == "AUTH",
+      let nonce = challenge[1] as? String
+    else { throw LabError.malformed }
+    _ = try parseHex(nonce, count: 32)
+    let proof = try Note.signed(
+      kind: 22242, tags: [["relay", site.relay], ["challenge", nonce]],
+      content: "", now: Int(Date().timeIntervalSince1970))
+    try await transmit("AUTH", proof, ws)
+    try await transmit("EVENT", note, ws)
+  }
+
+  private func receive(_ socket: URLSessionWebSocketTask) async throws -> [Any] {
+    let frame = try await socket.receive()
+    guard case .string(let text) = frame,
+      let values = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [Any]
+    else { throw LabError.malformed }
+    return values
+  }
+
+  private func transmit(_ action: String, _ event: Note, _ ws: URLSessionWebSocketTask) async throws
+  {
+    let bytes = try JSONEncoder().encode(event)
+    let body = String(decoding: bytes, as: UTF8.self)
+    try await ws.send(.string("[\"\(action)\",\(body)]"))
+    let reply = try await receive(ws)
+    guard reply.count == 4, reply[0] as? String == "OK", reply[1] as? String == event.id,
+      let ok = reply[2] as? Bool, let reason = reply[3] as? String
+    else { throw LabError.malformed }
+    if !ok { throw LabError.rejected(reason) }
+  }
+}

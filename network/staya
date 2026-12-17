@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+exec .temp/network-env/bin/python3 -I -B network/lab.py "$@"
