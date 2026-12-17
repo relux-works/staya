@@ -7,11 +7,12 @@ public struct WalletNetwork: Sendable {
   public func checkSponsor() async throws {
     struct Offer: Decodable, Sendable {
       let network, genesis, reference, sponsorship: String
-      let budget, fee, max_names, expires_at: Int
+      let budget, fee, max_names, expires_at, member_slots, member_seal_amount: Int
     }
     let active: Offer = try await call("offer")
     guard active.network == LabHash.network, active.genesis == LabHash.genesis,
-      active.reference == walletReference,
+      active.reference == walletReference, active.member_slots == CircleRoster.capacity,
+      active.member_seal_amount == CircleRoster.amount,
       active.budget == NameKey.budget, active.fee == NameKey.fee,
       active.sponsorship == "registration-only",
       active.max_names >= 2, active.expires_at > Int(Date().timeIntervalSince1970)

@@ -120,6 +120,14 @@ struct NameKey {
     try update(name: name, value: value, from: from, destination: to.program.hex)
   }
 
+  func closeMemberSeal(_ coin: Outpoint, returnTo: NameKey) throws -> NameSpend {
+    guard coin.value == CircleRoster.amount, program != returnTo.program else {
+      throw LabError.denied
+    }
+    return try sign(
+      Template(prior: coin, script: [], destination: returnTo.program, returnSeal: true))
+  }
+
   func update(name: String, value: Wire, from: Outpoint, destination: String) throws -> NameSpend {
     guard destination != program.hex else { throw LabError.denied }
     return try sign(
@@ -152,7 +160,7 @@ struct NameKey {
   }
 
   private struct Template {
-    let version = UInt32(0x7100).littleBytes
+    let version: [UInt8]
     let sequence = UInt32(0xffff_fffd).littleBytes
     let zero = UInt32(0).littleBytes
     let prior: Outpoint
@@ -160,8 +168,12 @@ struct NameKey {
     let body: [UInt8]
     let result: Outpoint
 
-    init(prior: Outpoint, script: [UInt8], destination: [UInt8]) throws {
-      guard (1_000_000 + fee...budget).contains(prior.value),
+    init(prior: Outpoint, script: [UInt8], destination: [UInt8], returnSeal: Bool = false) throws {
+      version = UInt32(returnSeal ? 2 : 0x7100).littleBytes
+      guard
+        returnSeal
+          ? (script.isEmpty && prior.value == CircleRoster.amount)
+          : (1_000_000 + fee...budget).contains(prior.value),
         destination.count == 22, destination.starts(with: [0, 20])
       else { throw LabError.denied }
       self.prior = prior

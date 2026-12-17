@@ -4,6 +4,8 @@ This is a disposable, opt-in integration for **Namecoin regtest**. The local sta
 
 ## Try the end-to-end path
 
+These steps create personal wallets. The separate [circle workflow](circles.md) registers an organization under `id/staya-o-` with its own roster and revocation outputs.
+
 1. Start the [two operators](regtest.md). Open the [native client](../clients/apple/README.md). Select Wallet and register a human and pet together, or add a pet to an existing human later. Use invented data. Handles are 1–24 lowercase ASCII letters, digits or hyphens, beginning with a letter or digit. The two namespaces are `id/staya-u-` and `id/staya-p-`. Display and species are independent.
 2. Read the cost and publication choices. Choose a new local passphrase. No service sees that passphrase. A 15-minute lab offer covers 0.20 test NMC per name. The wallet signs two fixed-fee (0.002 each) spends to register. It can separately authorize up to eight additional 0.002 rolling renewals of exactly that revision. Only synthetic regtest value is used. Control and recovery each have a separate 1-of-1 key in the encrypted wallet. They share one failure domain. A real deployment needs independently guarded recovery.
 3. Wait for the two confirmations of identity at the application layer. The sponsor mines on the GE node and publishes the exact public records. The AM operator receives those records over the loopback HTTP API and builds the proof against its own node and the comparison RPC. Use **Check the second operator** after a temporary failure. The client exposes tag export only after that second verification.

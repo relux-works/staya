@@ -41,6 +41,7 @@ lab up
 export STAYA_FAMILY=1 STAYA_RECOVERY=1 STAYA_WALLET=1 STAYA_NETWORK=1 STAYA_SIGHTING=1 STAYA_WEBCRYPTO=1 STAYA_DIRECT=1
 export STAYA_POSTING=1
 export STAYA_CONTINUITY=1
+export STAYA_MEMBERS=1
 if ! swift test --scratch-path "$root/swift" --jobs 4 --no-parallel >"$root/swift.log" 2>&1; then
     tail -35 "$root/swift.log"
     exit 1

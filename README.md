@@ -18,6 +18,8 @@ Enable [personal Nostr posting](docs/publishing.md) in Wallet to sign with a reg
 
 Each encrypted wallet also keeps its [room choices, per-source position, local filters and unsigned Vake draft](clients/apple/README.md#personal-reading-state). A new registration with the same spelling receives a different identity. Old tags cannot reach it.
 
+Use a separate [organization wallet](docs/circles.md) for invitation-only membership. Verify both sides against a new roster head, refresh an unchanged entry’s proof, withdraw an individual seal and rejoin under a new ID. The pilot circle carries no neighborhood posting authority.
+
 The Apple wallet signs ML-DSA-65 statements and regtest name transactions on the client. Operators verify the selected public proofs against mined names using a pinned SealLink 4A candidate. Everything runs locally. The feed demonstration still uses its own synthetic author. Keep real data and mainnet funds out of this pilot.
 
 ## Run the network

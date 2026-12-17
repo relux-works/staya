@@ -16,6 +16,7 @@ struct FundingRequest: Codable, Sendable {
   let genesis: String
   let budget: Int
   let recipients: [Recipient]
+  var seal_keys: [String]?
 }
 
 struct FundingReply: Decodable, Sendable {
@@ -23,6 +24,7 @@ struct FundingReply: Decodable, Sendable {
   let network: String
   let genesis: String
   let funding: [String: Outpoint]
+  var seals: [Outpoint]?
 }
 
 struct Change: Codable, Sendable {
@@ -135,6 +137,10 @@ public struct Household: Codable, Sendable {
   var transferReceipts: [Published.Receipt]?
   public internal(set) var queuedPost: Note?
   var reading: ReaderState?
+  var roster: CircleRoster?
+  var closingSeal: SealSpend?
+  var affiliations: [String: JoinedCircle]?
+  var acceptedEntries: Set<String>?
   let renewalCount: Int
   public var ownerName: String { owner.name }
   public var ownerDisplay: String { owner.display }
@@ -142,7 +148,9 @@ public struct Household: Codable, Sendable {
   public var petDisplay: String? { pet?.display }
   public var petName: String? { pet?.name }
   public var petID: String? { pet?.id }
-  public var awaitingReceipt: Bool { funding != nil || pending != nil || incoming != nil }
+  public var awaitingReceipt: Bool {
+    funding != nil || pending != nil || incoming != nil || closingSeal != nil
+  }
   public var replicated: Bool { lastReceipt?.mirrored == true }
   public var petState: RescueState { state }
   public var tagIDs: [String] { tags }
@@ -156,7 +164,7 @@ public struct Household: Codable, Sendable {
   public var petRolls: Int { pet?.scheduled.count ?? 0 }
   public var expiresAt: Int? { funding?.expires_at }
   public var automaticRenewal: Bool { renewalCount > 0 }
-  public var pendingTransaction: Bool { pending != nil }
+  public var pendingTransaction: Bool { pending != nil || closingSeal != nil }
   public var currentTags: [String] { awaitingReceipt ? [] : tags }
   public var canCancelPetApplication: Bool {
     funding != nil && pending == nil && owner.registration != nil && pet != nil
@@ -181,7 +189,7 @@ public struct Household: Codable, Sendable {
     -> Household
   {
     guard publish else { throw IdentityError.noConsent }
-    guard pet == nil, !awaitingReceipt, owner.registration != nil else {
+    guard !isOrganization, pet == nil, !awaitingReceipt, owner.registration != nil else {
       throw IdentityError.conflict
     }
     guard !species.trimmingCharacters(in: .whitespaces).isEmpty, species.unicodeScalars.count <= 48
@@ -214,12 +222,20 @@ public struct Household: Codable, Sendable {
   public init(
     handle: String, display: String, petHandle: String? = nil, petDisplay: String = "",
     species: String = "dog",
-    publish: Bool, authorizeRenewals: Bool = false
+    publish: Bool, authorizeRenewals: Bool = false, organization: Bool = false
   ) throws {
     guard publish else { throw IdentityError.noConsent }
     renewalCount = authorizeRenewals ? 8 : 0
-    owner = try Identity(handle: handle, display: display, pet: false)
-    try owner.personCard()
+    guard !organization || petHandle == nil else { throw LabError.denied }
+    owner = try Identity(handle: handle, display: display, pet: false, organization: organization)
+    if organization {
+      let initial = try CircleRoster()
+      roster = initial
+      try owner.organizationCard()
+      try owner.setRoster(initial)
+    } else {
+      try owner.personCard()
+    }
     self.species = species.precomposedStringWithCanonicalMapping
     if let petHandle {
       guard !species.trimmingCharacters(in: .whitespaces).isEmpty,
@@ -248,6 +264,10 @@ public struct Household: Codable, Sendable {
       operation: try LabHash.random().hex, expires_at: Int(Date().timeIntervalSince1970) + 900,
       network: LabHash.network, genesis: LabHash.genesis, budget: NameKey.budget,
       recipients: targets)
+    if organization {
+      let sealKeys = try (0..<CircleRoster.capacity).map { try owner.sealKey($0).pub.hex }
+      funding?.seal_keys = sealKeys
+    }
   }
 
   mutating func refreshCard(destination: String? = nil) throws {
@@ -279,6 +299,20 @@ public struct Household: Codable, Sendable {
       Set(reply.funding.keys) == Set(request.recipients.map(\.name))
     else { throw LabError.wrongSource }
     var updated = self
+    if isOrganization {
+      guard let seals = reply.seals, let funding = reply.funding[owner.name],
+        seals.count == CircleRoster.capacity,
+        Set(seals.map(\.vout) + [funding.vout]).count == CircleRoster.capacity + 1
+      else { throw LabError.wrongSource }
+      for (i, item) in seals.enumerated() {
+        guard item.value == CircleRoster.amount, item.txid == funding.txid,
+          try item.program == owner.sealKey(i).program.hex
+        else { throw LabError.wrongSource }
+      }
+      updated.roster?.seals = seals
+    } else if reply.seals != nil {
+      throw LabError.wrongSource
+    }
     var changes = [try updated.owner.issue(reply.funding[owner.name], renew: renewalCount)]
     if let pet {
       changes.append(try updated.pet!.issue(reply.funding[pet.name], renew: renewalCount))

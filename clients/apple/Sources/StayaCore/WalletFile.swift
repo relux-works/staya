@@ -63,7 +63,8 @@ public struct WalletFile: Sendable {
       throw IdentityError.incorrectPassword
     }
     let wallet = try JSONDecoder().decode(Household.self, from: plain)
-    guard wallet.owner.name.hasPrefix("id/staya-u-"), wallet.owner.seed.count == 32,
+    guard wallet.owner.name.hasPrefix(wallet.isOrganization ? "id/staya-o-" : "id/staya-u-"),
+      wallet.owner.seed.count == 32,
       wallet.renewalCount == 0 || wallet.renewalCount == 8
     else { throw IdentityError.corruptWallet }
     return wallet
@@ -134,6 +135,14 @@ extension WalletNetwork {
     }
     if let batch = wallet.pending {
       try wallet.confirmed(try await send(batch))
+      try vault.save(wallet, to: file)
+    }
+    if let spend = wallet.closingSeal {
+      let reply: SealReply = try await call("seal-spend", body: JSONEncoder().encode(spend.request))
+      guard reply.operation == spend.request.operation, reply.txid == spend.txid else {
+        throw LabError.wrongSource
+      }
+      try wallet.confirmRevocation(spend)
       try vault.save(wallet, to: file)
     }
     return wallet

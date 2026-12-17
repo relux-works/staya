@@ -59,6 +59,8 @@ struct SignedComposer: View {
         Text(verbatim: original.content)
         Button("Reconcile this signed post") { deliver() }
         Button("Stop retrying", role: .destructive) { discard = true }
+      } else if family.isOrganization {
+        Text("Circle wallets manage a separate roster. Open a personal wallet to publish in Vake.")
       } else if family.postKey == nil {
         Text("Enable a Vake author key in Wallet to post from this account.")
       } else {

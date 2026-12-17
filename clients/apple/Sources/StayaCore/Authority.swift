@@ -86,6 +86,7 @@ struct Publication: Codable, Sendable {
   let manifest: Wire
   let records: [SignedRecord]
   var detached: Wire?
+  var members_head: Wire?
 
   func nameValue() throws -> Wire {
     [
@@ -96,6 +97,7 @@ struct Publication: Codable, Sendable {
 }
 
 enum Section {
+  static let circle = "org.staya.circle/profile"
   static let person = "org.staya.person/profile"
   static let rescue = "org.staya.pet/rescue"
   static let care = "org.staya.pet/care"
@@ -108,6 +110,7 @@ struct Identity: Codable, Sendable {
   let display: String
   var controller: Wire
   var detached: Wire?
+  var membersHead: Wire?
   let roles: Wire
   var epoch: Int
   let seed: Data
@@ -121,7 +124,7 @@ struct Identity: Codable, Sendable {
   var records = [SignedRecord]()
   var openings: [String: PrivateOpening]?
 
-  init(handle: String, display: String, pet: Bool) throws {
+  init(handle: String, display: String, pet: Bool, organization: Bool = false) throws {
     guard handle.wholeMatch(of: /[a-z0-9][a-z0-9-]{0,23}/) != nil,
       !display.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       display.unicodeScalars.count <= 80
@@ -143,7 +146,7 @@ struct Identity: Codable, Sendable {
     ]
     let id = LabHash.tag("seallink-actor-id/2", try pre.bytes()).hex
     let roles: Wire = ["manifest": .text(try manifest.policy.id())]
-    self.name = "id/staya-" + (pet ? "p-" : "u-") + handle
+    self.name = "id/staya-" + (organization ? "o-" : pet ? "p-" : "u-") + handle
     self.id = id
     self.display = display.precomposedStringWithCanonicalMapping
     self.seed = seed
@@ -265,10 +268,15 @@ struct Identity: Codable, Sendable {
       "seq": seq, "merkle_root": .text(try CertTree.root(records)),
     ])
     let pin: Wire = ["root_sha256": .text(try head.id()), "seq": seq]
-    let manifest = try roleSign(
-      "seallink-manifest/2", fields: ["seq": seq, "sets": ["certs": pin]])
+    var sets: Wire = ["certs": pin]
+    if let membersHead {
+      sets = try sets.adding([
+        "members": ["seq": membersHead.field("seq"), "root_sha256": .text(membersHead.id())]
+      ])
+    }
+    let manifest = try roleSign("seallink-manifest/2", fields: ["seq": seq, "sets": sets])
     return Publication(
       name: name, controller: controller, roles: roles, manifest: manifest, records: records,
-      detached: detached)
+      detached: detached, members_head: membersHead)
   }
 }

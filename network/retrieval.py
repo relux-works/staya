@@ -12,6 +12,9 @@ from rescue import locator, passport
 
 
 def material(pub):
+    if "members_head" in pub:
+        head = pub["members_head"]
+        yield "", "", sl.object_id(head), sl.jcs_encode(head)
     for env in (pub["controller"], pub["manifest"], *(x["envelope"] for x in pub["records"])):
         yield env["payload"]["type"], sl.object_id(env["payload"]), sl.content_addr(env), sl.jcs_encode(env)
     for x in pub["records"]:

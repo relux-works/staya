@@ -20,7 +20,8 @@ import seallink_ref as sl  # noqa: E402
 import seallink_verifier as sv  # noqa: E402
 
 NETWORK = "namecoin:regtest"
-NAME = re.compile(r"id/staya-[up]-[a-z0-9][a-z0-9-]{0,23}")
+NAME = re.compile(r"id/staya-[upo]-[a-z0-9][a-z0-9-]{0,23}")
+ORGANIZATION = "org.staya.circle/profile"
 PERSON = "org.staya.person/profile"
 RESCUE = "org.staya.pet/rescue"
 PRIVATE = {"org.staya.pet/care", "org.staya.person/receiving"}
@@ -58,7 +59,7 @@ def verifier():
     )
 
 
-def observe_view(site, names):
+def observe_view(site, names, *, seals=()):
     def reader(k):
         return adapter.make_cli_rpc(BIN, directory(k), rpc_port(k), regtest=True)
 
@@ -70,7 +71,9 @@ def observe_view(site, names):
         clock_mode="regtest_deterministic",
         allow_local_clock_for_testing=True,
     )
-    raw = observer.build_chain_view(extra_names=sorted(set(names)), retry_on_tip_change=1)
+    raw = observer.build_chain_view(
+        extra_names=sorted(set(names)), extra_outpoints=list(seals), retry_on_tip_change=1
+    )
     require(raw["network"] == NETWORK and raw["genesis"] == GENESIS, "CHAIN_MISMATCH")
     return sv.ChainView(raw)
 
@@ -97,7 +100,7 @@ def publication_value(pub):
 
 def certs(pub, *, check=False):
     """Rebuild the sparse tree independently of the native signer. No private bodies are accepted."""
-    fields(pub, ("name", "controller", "roles", "manifest", "records"), ("detached",))
+    fields(pub, ("name", "controller", "roles", "manifest", "records"), ("detached", "members_head"))
     name = actor_name(pub["name"])
     if check:
         check_envelope(pub["controller"], "seallink-controller-record/2")
@@ -107,6 +110,21 @@ def certs(pub, *, check=False):
     require(sl.object_id(pub["roles"]) == cr["role_policies_sha256"], "CONTROLLER_CONTINUITY_INVALID")
     manifest = pub["manifest"]["payload"]
     check_subject(manifest, identity)
+    if name.startswith("id/staya-o-"):
+        head = pub.get("members_head")
+        require(isinstance(head, dict) and head.get("set_kind") == "members", "MANIFEST_MISMATCH")
+        check_subject(head, identity)
+        if check:
+            ok, answer = verifier().verify_v2_unsigned_object(head, expected_type="seallink-set-head/2")
+            if not ok:
+                raise Refusal(answer)
+        require(
+            manifest["sets"].get("members") == {"root_sha256": sl.object_id(head), "seq": head["seq"]},
+            "MANIFEST_MISMATCH",
+        )
+        require(set(manifest["sets"]) == {"members", "certs"} and len(pub["records"]) == 1)
+    else:
+        require("members_head" not in pub and set(manifest["sets"]) == {"certs"})
     require(manifest["role_policy_sha256"] == pub["roles"]["manifest"], "WIRE_SIGNATURE")
     require(isinstance(pub["records"], list) and 1 <= len(pub["records"]) <= 32)
     leaves, items = {}, {}
@@ -133,22 +151,35 @@ def certs(pub, *, check=False):
             )
         elif p["statement_kind"] == "profile-section":
             if s["section_kind"] in PRIVATE:
+                require(not name.startswith("id/staya-o-"))
                 expected = (
                     "org.staya.pet/care" if name.startswith("id/staya-p-") else "org.staya.person/receiving"
                 )
                 require(s["section_kind"] == expected, "PROFILE_MISMATCH")
                 require(s["visibility"] == "private" and "body" not in rec and "locators" not in p)
             else:
-                section = RESCUE if name.startswith("id/staya-p-") else PERSON
+                section = (
+                    ORGANIZATION
+                    if name.startswith("id/staya-o-")
+                    else RESCUE
+                    if name.startswith("id/staya-p-")
+                    else PERSON
+                )
                 require(s["section_kind"] == section and s["visibility"] == "public" and "body" in rec)
                 require(p["body_sha256"] == sha(sl.jcs_encode(rec["body"])), "WIRE_VALUE")
                 from rescue import validate_body
 
                 validate_body(rec, name, identity)
         else:
-            require(
-                p["statement_kind"] == "identity-link" and s["relation"] == "managed-by" and "body" not in rec
-            )
+            require(p["statement_kind"] == "identity-link" and "body" not in rec)
+            if s["relation"] == "member-of":
+                require(
+                    name.startswith("id/staya-u-")
+                    and s.get("roles") == ["member"]
+                    and s.get("member_entry_id") is not None
+                )
+            else:
+                require(s["relation"] == "managed-by" and not name.startswith("id/staya-o-"))
         scope = sv.scope_key_v2(p)
         key = "cert:" + scope
         require(key not in items, "MANIFEST_MISMATCH")
@@ -223,6 +254,9 @@ def validate_transition(pub, prior, output_program):
         return False
     old = prior["controller"]["payload"]
     if p == old:
+        if "members_head" in prior:
+            a, b = prior["members_head"], pub["members_head"]
+            require(a == b or b["seq"] > a["seq"], "MANIFEST_ROLLBACK")
         require(
             all(pub.get(key) == prior.get(key) for key in ("controller", "roles", "detached")),
             "CONTROLLER_CONTINUITY_INVALID",

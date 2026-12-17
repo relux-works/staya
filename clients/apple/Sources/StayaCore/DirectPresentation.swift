@@ -177,7 +177,9 @@ extension Household {
     -> Self
   {
     guard consent else { throw IdentityError.noConsent }
-    guard !awaitingReceipt, var issuer = subject(draft.kind), let first = issuer.registration else {
+    guard !isOrganization, !awaitingReceipt, var issuer = subject(draft.kind),
+      let first = issuer.registration
+    else {
       throw IdentityError.conflict
     }
     try draft.kind.check(draft.fields)

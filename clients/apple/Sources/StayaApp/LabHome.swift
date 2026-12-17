@@ -102,7 +102,7 @@ final class WalletModel {
   func create(
     owner: String, display: String, pet: String?, petName: String, species: String,
     password: String,
-    accepted: Bool, renew: Bool
+    accepted: Bool, renew: Bool, organization: Bool
   ) {
     perform {
       try await self.client.checkSponsor()
@@ -110,7 +110,7 @@ final class WalletModel {
         let vault = try WalletFile(passphrase: password)
         let account = try Household(
           handle: owner, display: display, petHandle: pet, petDisplay: petName,
-          species: species, publish: accepted, authorizeRenewals: renew)
+          species: species, publish: accepted, authorizeRenewals: renew, organization: organization)
         return (vault, account)
       }.value
       let file = try Self.file(owner)

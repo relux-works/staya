@@ -18,9 +18,12 @@ import rescue
 import sightings
 import retrieval
 import writers
+import membership
+import member_journal
 
 
 def run(site):
+    member_journal.initialize(site)
     store = STATE / site / "pages.sqlite"
     with sqlite3.connect(store) as db:
         db.execute("CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, deadline INTEGER, data BLOB)")
@@ -75,6 +78,10 @@ def run(site):
                 req = json.loads(raw, object_pairs_hook=unique)
                 if self.path == base + "lab/sighting":
                     return self.reply(200, sightings.receive(site, req))
+                if self.path == base + "lab/member":
+                    return self.reply(200, membership.check(site, req))
+                if self.path == base + "lab/seal-spend" and site == "ge":
+                    return self.reply(200, enrollment.spend_seal(req))
                 if self.path == base + "lab/inbox":
                     return self.reply(
                         200, sightings.fetch(site, req, raw, self.headers.get("Authorization", ""))
@@ -185,6 +192,8 @@ def run(site):
                         fee=enrollment.FEE,
                         max_names=enrollment.MAX_BATCH,
                         sponsorship="registration-only",
+                        member_slots=enrollment.SLOTS,
+                        member_seal_amount=enrollment.SEAL_AMOUNT,
                         reference=authority.REVISION,
                     ),
                 )
@@ -195,6 +204,11 @@ def run(site):
                 authority.require(key == evidence["event"]["id"], "EVENT_MISMATCH")
                 writers.verify(site, evidence["event"], evidence)
                 return self.reply(200, evidence)
+            if route.startswith(base + "lab/circle/"):
+                name = authority.actor_name("id/staya-o-" + route.removeprefix(base + "lab/circle/"))
+                org = authority.Subject(site, name, authority.observe_view(site, [name]))
+                org.selected(authority.ORGANIZATION)
+                return self.reply(200, dict(org.summary(), publication=org.publication))
             if route.startswith(base + "lab/section/"):
                 authority.require(self.path == route, "INVALID_REQUEST", 400)
                 name = authority.actor_name(route.removeprefix(base + "lab/section/"))

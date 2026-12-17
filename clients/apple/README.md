@@ -25,6 +25,8 @@ On Mac run `sh build-mac.sh` from this directory. Open `../../build/StayaLab.app
 
 ## Personal reading state
 
+The registration form also offers an [organization wallet](../../docs/circles.md). Its separate deposit pool, private roster and membership documents are distinct from a personal profile. Keep the newest encrypted backup after every issuer change.
+
 Open a wallet to keep a personal reader. In Walks choose **Combined** and select the included rooms. Opening a single room is a temporary view. It preserves the combined selection and the other operator’s continuation. An empty combined selection and a failed source are displayed separately.
 
 The Copies menu saves a position in one room, hides one serving copy or blocks the author across both rooms. A personal block uses the actor ID across rotations. A shared test-writer block applies to every note by that fixture key. Use the corresponding jump button when the saved note is in the loaded pages. If a source changed, fetch older pages as needed to find the marker. Hidden notes remain excluded.

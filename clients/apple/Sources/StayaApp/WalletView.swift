@@ -13,6 +13,7 @@ struct WalletView: View {
   @State private var petName = ""
   @State private var species = "dog"
   @State private var newPet = true
+  @State private var organization = false
   @State private var consent = false
   @State private var renew = false
   @State private var imported: URL?
@@ -118,6 +119,7 @@ struct WalletView: View {
     consent = false
     renew = false
     newPet = true
+    organization = false
     invite = nil
     activeTag = nil
     addingPet = false
@@ -170,11 +172,19 @@ struct WalletView: View {
   private var newAccount: some View {
     Group {
       Section("Public profile") {
+        Toggle("Register a separate organization", isOn: $organization)
+          .onChange(of: organization) { consent = false }
         TextField("Your handle", text: $handle)
         TextField("Your display name", text: $display)
         Text("Use 1–24 lowercase letters, numbers or dashes for each handle.").font(.caption)
-        Toggle("Register a pet with me", isOn: $newPet)
-        if newPet { petFields }
+        if organization {
+          Text(
+            "The issuer controls an invitation-only circle. This is a separate organization from the two neighborhood operators."
+          ).font(.caption)
+        } else {
+          Toggle("Register a pet with me", isOn: $newPet)
+          if newPet { petFields }
+        }
       }
       Section("Encrypted on this device") {
         SecureField("New passphrase · 12+ characters", text: $password)
@@ -187,6 +197,11 @@ struct WalletView: View {
         Text(
           "The sponsor funds 0.20 test NMC per name. Commit and reveal cost 0.004 per name. The offer lasts 15 minutes. Each later update costs 0.002 from the holder's test output."
         ).font(.callout)
+        if organization {
+          Text(
+            "An organization also receives eight single-entry revocation outputs of 0.01 test NMC each. All eight are funded together. Each withdrawal costs 0.002 test NMC."
+          ).font(.caption)
+        }
         Toggle("Pre-sign up to 8 renewals per revision", isOn: $renew)
         Text(
           "Renewals preserve the current profile and rotate its output key. Each costs 0.002 test NMC. Regtest leases expire after 30 blocks."
@@ -194,15 +209,19 @@ struct WalletView: View {
         Toggle("Publish these profiles and the selected relationship", isOn: $consent)
         Button("Register on the local chain") {
           model.create(
-            owner: handle, display: display, pet: newPet ? petHandle : nil, petName: petName,
-            species: species, password: password, accepted: consent, renew: renew)
+            owner: handle, display: display, pet: newPet && !organization ? petHandle : nil,
+            petName: petName,
+            species: species, password: password, accepted: consent, renew: renew,
+            organization: organization)
           password = ""
           confirmation = ""
           consent = false
         }.disabled(
           !consent || password.count < 12 || password != confirmation || handle.isEmpty
             || display.isEmpty
-            || (newPet && (petHandle.isEmpty || petName.isEmpty || species.isEmpty)))
+            || (!organization && newPet
+              && (petHandle.isEmpty || petName.isEmpty || species.isEmpty))
+        )
         Button("Back") { reset() }
       }
     }
@@ -237,7 +256,11 @@ struct WalletView: View {
             Text("\(key) · \(lease.expires_in) blocks remaining").font(.caption)
           }
         }
-        Text("Renewals remaining · person \(family.ownerRolls) · pet \(family.petRolls)").font(
+        Text(
+          family.isOrganization
+            ? "Renewals remaining · circle \(family.ownerRolls)"
+            : "Renewals remaining · person \(family.ownerRolls) · pet \(family.petRolls)"
+        ).font(
           .caption)
         Button("Renew names and rotate scripts") {
           action = Action(title: "Spend 0.002 test NMC per name for renewal") {
@@ -246,11 +269,14 @@ struct WalletView: View {
         }
       }
     }
-    if !family.awaitingReceipt || family.transferResponse != nil {
+    if !family.awaitingReceipt {
+      MembershipSection(family: family).id(family.reader.partition)
+    }
+    if !family.isOrganization && (!family.awaitingReceipt || family.transferResponse != nil) {
       TransferSection(family: family)
         .id(family.ownerID)
     }
-    if !family.awaitingReceipt {
+    if !family.isOrganization && !family.awaitingReceipt {
       PostingKeys(family: family)
       DirectSection(family: family).id(family.ownerID)
       Section("Private sighting reports") {

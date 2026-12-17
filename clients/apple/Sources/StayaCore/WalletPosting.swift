@@ -105,6 +105,7 @@ extension Household {
   }
 
   public func setPosting(enabled: Bool, consent: Bool) throws -> Self {
+    guard !isOrganization else { throw LabError.denied }
     guard consent else { throw IdentityError.noConsent }
     guard owner.outpoint != nil, !awaitingReceipt, queuedPost == nil, enabled || binding != nil
     else { throw IdentityError.conflict }

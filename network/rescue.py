@@ -58,6 +58,18 @@ def public_text(value, limit):
 
 def validate_body(record, alias, identity):
     body = record["body"]
+    if alias.startswith("id/staya-o-"):
+        fields(body, ("type", "name", "display", "admission", "actor_id", "role"))
+        require(
+            body["type"] == "staya-lab-circle/1"
+            and body["name"] == alias
+            and body["actor_id"] == identity["actor_id"]
+            and body["admission"] == "invitation"
+            and body["role"] == "member",
+            "PROFILE_MISMATCH",
+        )
+        public_text(body["display"], 80)
+        return
     if alias.startswith("id/staya-u-"):
         fields(body, ("type", "actor_id", "name", "display", "inbox_key"), ("inbox_reader",))
         if "inbox_reader" in body:
