@@ -1,0 +1,491 @@
+{
+  "profile": "staya-public-stream/1",
+  "clock": 1700000450,
+  "directories": {
+    "ge": {
+      "type": "staya-bootstrap/1",
+      "network": "namecoin:regtest",
+      "genesis": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+      "observation": {
+        "height": 120,
+        "block_hash": "c3aa700718879dc13efd89dab75f0a7be9e2b4a9d242fc711ee12ea159bad994",
+        "observed_at": 1700000400,
+        "valid_until": 1700001000,
+        "assurance": "fixture"
+      },
+      "entries": [
+        {
+          "assignment": {
+            "community": "d5a3f1af3b78f456f5330705b3050c4d9be8509206645fddc588397789c57c79",
+            "community_epoch": 1,
+            "room": "walks",
+            "scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+            "operator": "fcb8fd137828e8148602124b711df0ca473db58d806c05ca4185eafc37c9a7e1",
+            "operator_epoch": 1,
+            "revision": 3,
+            "policy_sha256": "580bb3997cdf5c7b35f0a8b425e75ac1d3a2832ddf31b22921f65e3b54901a4e",
+            "service_base": "https://ge.example/staya/v1",
+            "relay": "wss://ge.example/relay",
+            "mirror_origins": [],
+            "posting": "registered"
+          },
+          "proof": {
+            "statement_id": "da49b806d9272b75af2a12e38e6d2981a81c57d131863f6f34c8ec93be3689dd",
+            "statement_addr": "540597185efe50522544dc6ed6c953fd75dc499da33de632c641ceaca8dd3c26",
+            "service_binding_addr": "f3ec6d035794100bda95a9fa80431aa411ef7a24bbb7a8264c9c049de1b9bb5b",
+            "relay_binding_addr": "933505b84ef29991aeacd5a64ab5b09e1adfb1e8495f8faeaaad8f49a48a2bdf"
+          }
+        }
+      ]
+    },
+    "am": {
+      "type": "staya-bootstrap/1",
+      "network": "namecoin:regtest",
+      "genesis": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+      "observation": {
+        "height": 120,
+        "block_hash": "c3aa700718879dc13efd89dab75f0a7be9e2b4a9d242fc711ee12ea159bad994",
+        "observed_at": 1700000400,
+        "valid_until": 1700001000,
+        "assurance": "fixture"
+      },
+      "entries": [
+        {
+          "assignment": {
+            "community": "b58730e3e38298da6e02f188a95f93e8f857ea95982942ff9c524a800ee54f34",
+            "community_epoch": 1,
+            "room": "walks",
+            "scope": "ecab14dba181c360ec20e5883724118c17fba8dfa88d13036272ead22ca3268d",
+            "operator": "f847703b93f7e3ad0c1fc20e3b3782c8dffc30b79f3cf48dad1a3c960095f632",
+            "operator_epoch": 1,
+            "revision": 7,
+            "policy_sha256": "8f75db6c880087cc913df315b2562194367f46e472fbda5baeb89381b487435d",
+            "service_base": "https://am.example/staya/v1",
+            "relay": "wss://am.example/relay",
+            "mirror_origins": [
+              "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e"
+            ],
+            "posting": "members"
+          },
+          "proof": {
+            "statement_id": "c5449960a3582d3486653c60238b66a5ac968cb994ec268b45f368086948c5e8",
+            "statement_addr": "b25ca81d125b182b4e5e8a9a13b73de9060722ee4f6f19f361b0b58628871c61",
+            "service_binding_addr": "9cba4c4164736eb3da9cbe2c9af6c0b03ea2e6948292a32cb6b5aba9746947d6",
+            "relay_binding_addr": "144aa904708dffb350e2245fe232ca77e17f3a8bdf9b48426b9a7dac3c39b8a2"
+          }
+        }
+      ]
+    }
+  },
+  "pages": {
+    "ge_first": {
+      "type": "staya-page/1",
+      "network": "namecoin:regtest",
+      "genesis": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+      "observation": {
+        "height": 120,
+        "block_hash": "c3aa700718879dc13efd89dab75f0a7be9e2b4a9d242fc711ee12ea159bad994",
+        "observed_at": 1700000400,
+        "valid_until": 1700001000,
+        "assurance": "fixture"
+      },
+      "scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+      "operator": "fcb8fd137828e8148602124b711df0ca473db58d806c05ca4185eafc37c9a7e1",
+      "revision": 3,
+      "policy_sha256": "580bb3997cdf5c7b35f0a8b425e75ac1d3a2832ddf31b22921f65e3b54901a4e",
+      "audience": "public",
+      "snapshot": "c21058fe38fca07f216aedd4349b19d3367d2cd7af8ab6a460e25da8b8acd774",
+      "items": [
+        {
+          "origin_scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+          "event": {
+            "id": "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+            "pubkey": "0a3c17cd32d229117b70fe0a22b0664d85cc94cb8782178bc73a15bdcbc905b5",
+            "created_at": 1700000390,
+            "kind": 1,
+            "tags": [
+              [
+                "staya-scope",
+                "1",
+                "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e"
+              ],
+              [
+                "staya-audience",
+                "1",
+                "public"
+              ]
+            ],
+            "content": "A quiet walk in Vake Park. Meet by the fountain at 09:00.",
+            "sig": "19e8d5efa3467ebacae55ce35641bc5f484227a189c8fe105e1663c64d7487b7d7b9bf8217a1e34f9ff6f37de2cd563e13b91249db6433e9a2c878649650df42"
+          }
+        }
+      ],
+      "next_cursor": "5734803bc9f0e3dcbe97c6b198a0c6bc"
+    },
+    "ge_next": {
+      "type": "staya-page/1",
+      "network": "namecoin:regtest",
+      "genesis": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+      "observation": {
+        "height": 120,
+        "block_hash": "c3aa700718879dc13efd89dab75f0a7be9e2b4a9d242fc711ee12ea159bad994",
+        "observed_at": 1700000400,
+        "valid_until": 1700001000,
+        "assurance": "fixture"
+      },
+      "scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+      "operator": "fcb8fd137828e8148602124b711df0ca473db58d806c05ca4185eafc37c9a7e1",
+      "revision": 3,
+      "policy_sha256": "580bb3997cdf5c7b35f0a8b425e75ac1d3a2832ddf31b22921f65e3b54901a4e",
+      "audience": "public",
+      "snapshot": "c21058fe38fca07f216aedd4349b19d3367d2cd7af8ab6a460e25da8b8acd774",
+      "items": [
+        {
+          "origin_scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+          "event": {
+            "id": "4cc05b6f67aaceb52cb37f34db8ad2c2560f540603c79920489bcdcbddb7686e",
+            "pubkey": "0a3c17cd32d229117b70fe0a22b0664d85cc94cb8782178bc73a15bdcbc905b5",
+            "created_at": 1700000340,
+            "kind": 1,
+            "tags": [
+              [
+                "staya-scope",
+                "1",
+                "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e"
+              ],
+              [
+                "staya-audience",
+                "1",
+                "public"
+              ]
+            ],
+            "content": "Looking for a walking partner near the park.",
+            "sig": "cde11ca58c3f7411afb4be0275416659080708b62b6d9ba65ef5b723c79e7ab36c57cb8d6ce616039e02dd41387422f64cffb919b47a952cc78c9ead478d734c"
+          }
+        }
+      ]
+    },
+    "am_first": {
+      "type": "staya-page/1",
+      "network": "namecoin:regtest",
+      "genesis": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+      "observation": {
+        "height": 120,
+        "block_hash": "c3aa700718879dc13efd89dab75f0a7be9e2b4a9d242fc711ee12ea159bad994",
+        "observed_at": 1700000400,
+        "valid_until": 1700001000,
+        "assurance": "fixture"
+      },
+      "scope": "ecab14dba181c360ec20e5883724118c17fba8dfa88d13036272ead22ca3268d",
+      "operator": "f847703b93f7e3ad0c1fc20e3b3782c8dffc30b79f3cf48dad1a3c960095f632",
+      "revision": 7,
+      "policy_sha256": "8f75db6c880087cc913df315b2562194367f46e472fbda5baeb89381b487435d",
+      "audience": "public",
+      "snapshot": "6dcb64889175879b7305622cb43e80af2c5f5c76ee268536b4dcba308113f5b6",
+      "items": [
+        {
+          "origin_scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+          "event": {
+            "id": "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+            "pubkey": "0a3c17cd32d229117b70fe0a22b0664d85cc94cb8782178bc73a15bdcbc905b5",
+            "created_at": 1700000390,
+            "kind": 1,
+            "tags": [
+              [
+                "staya-scope",
+                "1",
+                "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e"
+              ],
+              [
+                "staya-audience",
+                "1",
+                "public"
+              ]
+            ],
+            "content": "A quiet walk in Vake Park. Meet by the fountain at 09:00.",
+            "sig": "19e8d5efa3467ebacae55ce35641bc5f484227a189c8fe105e1663c64d7487b7d7b9bf8217a1e34f9ff6f37de2cd563e13b91249db6433e9a2c878649650df42"
+          }
+        },
+        {
+          "origin_scope": "ecab14dba181c360ec20e5883724118c17fba8dfa88d13036272ead22ca3268d",
+          "event": {
+            "id": "d5afd43a278f6c79d545002a607f003a38814d2319c0177856fa3cad9149bd33",
+            "pubkey": "9a13f8d7e01a5833f4f306d43e1e963d4af232feb3aac08913eb14aac51b0d85",
+            "created_at": 1700000390,
+            "kind": 1,
+            "tags": [
+              [
+                "staya-scope",
+                "1",
+                "ecab14dba181c360ec20e5883724118c17fba8dfa88d13036272ead22ca3268d"
+              ],
+              [
+                "staya-audience",
+                "1",
+                "public"
+              ]
+            ],
+            "content": "Saturday in Arabkir. Bring water and a spare leash.",
+            "sig": "4a3d1156004b4f8826dcc990acc1e08ac23b4bb3e93d84423558da3cbfcf3959450fb6aec31d5d41091e95ac47975d0e82c2c5bee56c2100608d50678d28727e"
+          }
+        }
+      ]
+    },
+    "ge_refresh": {
+      "type": "staya-page/1",
+      "network": "namecoin:regtest",
+      "genesis": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+      "observation": {
+        "height": 120,
+        "block_hash": "c3aa700718879dc13efd89dab75f0a7be9e2b4a9d242fc711ee12ea159bad994",
+        "observed_at": 1700000400,
+        "valid_until": 1700001000,
+        "assurance": "fixture"
+      },
+      "scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+      "operator": "fcb8fd137828e8148602124b711df0ca473db58d806c05ca4185eafc37c9a7e1",
+      "revision": 3,
+      "policy_sha256": "580bb3997cdf5c7b35f0a8b425e75ac1d3a2832ddf31b22921f65e3b54901a4e",
+      "audience": "public",
+      "snapshot": "21c3624e34fdd6f7d3003d625faedee42cea50ca1bf5a7c80f3677ac1e11299f",
+      "items": [
+        {
+          "origin_scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+          "event": {
+            "id": "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+            "pubkey": "0a3c17cd32d229117b70fe0a22b0664d85cc94cb8782178bc73a15bdcbc905b5",
+            "created_at": 1700000390,
+            "kind": 1,
+            "tags": [
+              [
+                "staya-scope",
+                "1",
+                "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e"
+              ],
+              [
+                "staya-audience",
+                "1",
+                "public"
+              ]
+            ],
+            "content": "A quiet walk in Vake Park. Meet by the fountain at 09:00.",
+            "sig": "19e8d5efa3467ebacae55ce35641bc5f484227a189c8fe105e1663c64d7487b7d7b9bf8217a1e34f9ff6f37de2cd563e13b91249db6433e9a2c878649650df42"
+          }
+        },
+        {
+          "origin_scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+          "event": {
+            "id": "fbc5a3b5b8c81cbdff425b2a986ec53a060bbfcad9d35c72775eb9212aba0a6c",
+            "pubkey": "0a3c17cd32d229117b70fe0a22b0664d85cc94cb8782178bc73a15bdcbc905b5",
+            "created_at": 1700000370,
+            "kind": 1,
+            "tags": [
+              [
+                "staya-scope",
+                "1",
+                "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e"
+              ],
+              [
+                "staya-audience",
+                "1",
+                "public"
+              ]
+            ],
+            "content": "Late arrival from the morning walk.",
+            "sig": "089b4bf2399ccab6fe58c434b700952846f62fe18a6e69d4c56db2054efb1e2c432e18eff817c55c303ed7d882b8fbb66f105081c0ab3d734154ebe501fb2d51"
+          }
+        },
+        {
+          "origin_scope": "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e",
+          "event": {
+            "id": "4cc05b6f67aaceb52cb37f34db8ad2c2560f540603c79920489bcdcbddb7686e",
+            "pubkey": "0a3c17cd32d229117b70fe0a22b0664d85cc94cb8782178bc73a15bdcbc905b5",
+            "created_at": 1700000340,
+            "kind": 1,
+            "tags": [
+              [
+                "staya-scope",
+                "1",
+                "679c915ff892c2d1a213fefc47b5e01a5f6aead92c6e2b8d360131d99c258d9e"
+              ],
+              [
+                "staya-audience",
+                "1",
+                "public"
+              ]
+            ],
+            "content": "Looking for a walking partner near the park.",
+            "sig": "cde11ca58c3f7411afb4be0275416659080708b62b6d9ba65ef5b723c79e7ab36c57cb8d6ce616039e02dd41387422f64cffb919b47a952cc78c9ead478d734c"
+          }
+        }
+      ]
+    },
+    "am_empty": {
+      "type": "staya-page/1",
+      "network": "namecoin:regtest",
+      "genesis": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+      "observation": {
+        "height": 120,
+        "block_hash": "c3aa700718879dc13efd89dab75f0a7be9e2b4a9d242fc711ee12ea159bad994",
+        "observed_at": 1700000400,
+        "valid_until": 1700001000,
+        "assurance": "fixture"
+      },
+      "scope": "ecab14dba181c360ec20e5883724118c17fba8dfa88d13036272ead22ca3268d",
+      "operator": "f847703b93f7e3ad0c1fc20e3b3782c8dffc30b79f3cf48dad1a3c960095f632",
+      "revision": 7,
+      "policy_sha256": "8f75db6c880087cc913df315b2562194367f46e472fbda5baeb89381b487435d",
+      "audience": "public",
+      "snapshot": "c4088364779b37d830b2232800594e4cdc112727f4a00324f3a8c60e93f35ed2",
+      "items": []
+    }
+  },
+  "excluded": {
+    "origin_scope": "ecab14dba181c360ec20e5883724118c17fba8dfa88d13036272ead22ca3268d",
+    "event": {
+      "id": "7834e593c8387ab4a65be515eed2598d84139eed02c98db0baa8c9c45df83aa6",
+      "pubkey": "9a13f8d7e01a5833f4f306d43e1e963d4af232feb3aac08913eb14aac51b0d85",
+      "created_at": 1700000320,
+      "kind": 1,
+      "tags": [
+        [
+          "staya-scope",
+          "1",
+          "ecab14dba181c360ec20e5883724118c17fba8dfa88d13036272ead22ca3268d"
+        ],
+        [
+          "staya-audience",
+          "1",
+          "members"
+        ]
+      ],
+      "content": "Synthetic visibility control",
+      "sig": "d5a6cc1b1b1a4ee32894a7615ea976776dfc69f9370467011412d69db406dec25fa09dd55faf129f29b59c8a6f592e8dd73d030aa815b3ec3c1b26966fd298f0"
+    }
+  },
+  "cases": [
+    {
+      "id": "combined",
+      "pages": [
+        "ge_first",
+        "ge_next",
+        "am_first"
+      ],
+      "expected": [
+        "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+        "d5afd43a278f6c79d545002a607f003a38814d2319c0177856fa3cad9149bd33",
+        "4cc05b6f67aaceb52cb37f34db8ad2c2560f540603c79920489bcdcbddb7686e"
+      ],
+      "copies": {
+        "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189": [
+          "am",
+          "ge"
+        ]
+      }
+    },
+    {
+      "id": "single",
+      "pages": [
+        "ge_first",
+        "ge_next"
+      ],
+      "expected": [
+        "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+        "4cc05b6f67aaceb52cb37f34db8ad2c2560f540603c79920489bcdcbddb7686e"
+      ]
+    },
+    {
+      "id": "local-hide",
+      "pages": [
+        "ge_first",
+        "ge_next",
+        "am_first"
+      ],
+      "hide": {
+        "ge": [
+          "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189"
+        ]
+      },
+      "expected": [
+        "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+        "d5afd43a278f6c79d545002a607f003a38814d2319c0177856fa3cad9149bd33",
+        "4cc05b6f67aaceb52cb37f34db8ad2c2560f540603c79920489bcdcbddb7686e"
+      ],
+      "copies": {
+        "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189": [
+          "am"
+        ]
+      }
+    },
+    {
+      "id": "account-block",
+      "pages": [
+        "ge_first",
+        "ge_next",
+        "am_first"
+      ],
+      "blocked": [
+        "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189"
+      ],
+      "expected": [
+        "d5afd43a278f6c79d545002a607f003a38814d2319c0177856fa3cad9149bd33",
+        "4cc05b6f67aaceb52cb37f34db8ad2c2560f540603c79920489bcdcbddb7686e"
+      ]
+    },
+    {
+      "id": "offline",
+      "pages": [
+        "ge_first",
+        "ge_next"
+      ],
+      "missing": [
+        "am"
+      ],
+      "expected": [
+        "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+        "4cc05b6f67aaceb52cb37f34db8ad2c2560f540603c79920489bcdcbddb7686e"
+      ]
+    },
+    {
+      "id": "empty",
+      "pages": [
+        "am_empty"
+      ],
+      "expected": []
+    },
+    {
+      "id": "late",
+      "pages": [
+        "ge_refresh",
+        "am_first"
+      ],
+      "expected": [
+        "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+        "d5afd43a278f6c79d545002a607f003a38814d2319c0177856fa3cad9149bd33",
+        "fbc5a3b5b8c81cbdff425b2a986ec53a060bbfcad9d35c72775eb9212aba0a6c",
+        "4cc05b6f67aaceb52cb37f34db8ad2c2560f540603c79920489bcdcbddb7686e"
+      ]
+    }
+  ],
+  "retry": {
+    "destinations": [
+      "ge",
+      "am"
+    ],
+    "events": {
+      "ge": "00a58c3f437710ccff87e9f082022551cd62167e7fbfdaa6ec94c60aff90d189",
+      "am": "d5afd43a278f6c79d545002a607f003a38814d2319c0177856fa3cad9149bd33"
+    },
+    "first": {
+      "ge": "accepted",
+      "am": "unknown"
+    },
+    "reconciled": {
+      "ge": "accepted",
+      "am": "absent"
+    },
+    "expected_retry": [
+      "am"
+    ]
+  }
+}

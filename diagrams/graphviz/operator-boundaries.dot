@@ -1,0 +1,21 @@
+digraph Network {
+  graph [label="Staya  /  independent operator boundaries", labelloc=t, fontsize=20, fontname="Helvetica", ranksep=.68, pad=.3, bgcolor="#FFFDF6"]
+  node [shape=box, style="rounded,filled",fontname="Helvetica",margin="0.17,0.12",color="#28695D",fillcolor="#E5F2EB"]
+  edge [fontname="Helvetica",fontsize=11,color="#28695D",fontcolor="#164E43"]
+  phone [label="Reader and wallet host\nselected account + local view",fillcolor="#FFE2AA"]
+  geo [label="Georgia  /  Vake\noperator API and relay"]
+  arm [label="Armenia  /  Arabkir\noperator API and relay"]
+  geStore [label="GE catalog and store\npublic evidence"]
+  amStore [label="AM catalog and store\npublic evidence"]
+  ledger [label="Namecoin\nregistrations and commitments",shape=cylinder,fillcolor="#D6E5F8"]
+  phone -> geo [label="assigned scope"]
+  phone -> arm [label="assigned scope"]
+  geo -> arm [dir=both,label="authorized copies",constraint=false]
+  geo -> geStore
+  arm -> amStore
+  geStore -> amStore [dir=both,label="replication",constraint=false]
+  geStore -> ledger [label="verified via GE observer"]
+  amStore -> ledger [label="verified via AM observer"]
+  {rank=same;geo;arm}
+  {rank=same;geStore;amStore}
+}

@@ -1,0 +1,15 @@
+.temp/
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+.build/
+.swiftpm/
+target/
+build/
+dist/
+.env
+.env.*
+*.pem
+*.key

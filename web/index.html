@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Staya · Two neighborhoods</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="frame bar">
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 40 40" width="38" height="38">
+      <rect x="1" y="1" width="38" height="38" rx="16" fill="#184f40"/>
+      <g fill="#f9d796" transform="rotate(-15 20 20)"><ellipse cx="10" cy="17" rx="2.7" ry="3.6"/><ellipse cx="17" cy="12" rx="2.9" ry="4"/><ellipse cx="25" cy="12.7" rx="2.9" ry="4"/><ellipse cx="31" cy="18.5" rx="2.6" ry="3.4"/><path d="M12 25 Q20 12 28 25 C34 36 23 29 20 30 S7 34 12 25"/></g></svg>Staya</div>
+    <span class="edition">STREAM LAB &nbsp; / &nbsp; DRAFT.2</span>
+    <button id="reset">Reset demo</button>
+  </div>
+</header>
+<main class="frame">
+  <section class="hero">
+    <div><div class="eyebrow">GEORGIA &nbsp; + &nbsp; ARMENIA</div>
+    <h1>Two neighborhoods,<br>one pack.</h1>
+    <p>See how a walk in Vake reaches friends in Arabkir.</p></div>
+    <svg role="img" aria-label="A dog on a trail between the hills of Vake and Arabkir" viewBox="0 0 480 210">
+      <circle cx="345" cy="78" r="51" fill="#f2b64b"/>
+      <path d="M3 162Q45 100 108 122T232 112T369 112Q421 80 477 131V193H3Z" fill="#c3d4b5"/>
+      <path d="M2 167Q78 118 164 155T314 146Q421 110 477 156V194H2Z" fill="#89ad89"/>
+      <path d="M5 184Q85 141 191 176Q232 194 322 158T476 179" stroke="#fff3cc" stroke-width="18" fill="none"/>
+      <path d="M5 184Q85 141 191 176Q232 194 322 158T476 179" stroke="#b45c39" stroke-dasharray="4 8" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <g stroke="#1c5647" stroke-width="3" fill="#fbf9ed"><circle cx="70" cy="165" r="6"/><circle cx="408" cy="149" r="6"/></g>
+      <g font-family="system-ui" font-weight="700" font-size="13" fill="#164335" text-anchor="middle">
+        <text x="70" y="92">Vake</text><text x="408" y="70">Arabkir</text></g>
+      <g stroke="#164335" stroke-width="1.5" fill="none"><path d="M70 102V156M408 80V140"/></g>
+      <g transform="translate(130 26)">
+        <path d="M30 86Q-12 79 5 45Q1 74 44 65" fill="none" stroke="#b24f30" stroke-width="11" stroke-linecap="round"/>
+        <path d="M50 96L31 143H16Q14 137 23 135L27 91M114 95L132 124L153 129Q162 135 151 137L127 135L94 109" fill="#743832"/>
+        <path d="M31 66Q54 57 80 68Q102 75 120 53L145 78Q137 112 100 113H63L77 143H87Q96 146 92 152H67L42 113Q14 102 31 66" fill="#ce663b"/>
+        <path d="M116 90L103 147Q114 146 115 154H92L91 97" fill="#ce663b"/>
+        <path d="M119 55L135 17L149 32Q172 35 173 49L196 55Q199 73 167 76L141 87Z" fill="#ce663b"/>
+        <path d="M146 37L143 63Q134 79 120 60Q113 41 125 35Z" fill="#7b3d30"/>
+        <path d="M168 52L196 55Q199 75 158 77L149 84Q145 110 122 114L121 94L145 76Z" fill="#fff3d9"/>
+        <path d="M113 59L145 82L139 91L106 66Z" fill="#164335"/>
+        <path d="M185 53Q204 50 195 62Q186 64 185 53" fill="#183c33"/>
+        <circle cx="162" cy="46" r="3.4" fill="#183c33"/><circle cx="123" cy="87" r="6" fill="#f7c052"/>
+      </g>
+    </svg>
+  </section>
+  <div class="layout">
+    <section aria-label="Public feed" class="feed">
+      <div class="tabs" role="group" aria-label="Reading scope">
+        <button data-view="both" aria-pressed="true">Both</button>
+        <button data-view="ge" aria-pressed="false">Vake</button>
+        <button data-view="am" aria-pressed="false">Arabkir</button>
+      </div>
+      <div class="summary" role="status" id="summary"></div>
+      <div id="cards"></div>
+      <div class="actions"><button id="older">Load older notes</button><button id="refresh">Refresh Vake</button><button id="undo" hidden>Restore hidden copies</button></div>
+    </section>
+    <aside>
+      <section class="box">
+        <h2>Sources</h2>
+        <p>Pause a source to simulate an outage.</p>
+        <div id="operators"></div>
+      </section>
+      <section class="box">
+        <h2>Where to post?</h2>
+        <p>Your reading filter never selects a destination.</p>
+        <label><input type="checkbox" id="send-ge">Vake</label>
+        <label><input type="checkbox" id="send-am">Arabkir</label>
+        <button class="primary" id="plan">Preview destinations</button>
+        <div id="result" role="status"></div>
+      </section>
+    </aside>
+  </div>
+  <footer>Offline lab · Synthetic appointments and signed example notes. No network calls, live authority or actual posting.</footer>
+</main>
+<script type="module">/*APP*/</script>
+</body></html>

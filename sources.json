@@ -1,0 +1,20 @@
+{
+  "spec": {
+    "repository": "relux-works/staya-spec",
+    "revision": "5d4ab477066bdffa279f3b84aa8aa280fe525726",
+    "version": "0.1.0-draft.2",
+    "profile": "staya-public-stream/1",
+    "fixture": "vectors/streams.json",
+    "sha256": "1359a6d11cb1d517b4c7f6c37ed2b0bceff4d4df6d56693e43441b5fafd01886"
+  },
+  "sealLink": {
+    "repository": "relux-works/seallink-spec",
+    "revision": "9abfe735c417efbc908a0e4c7a40f26bf2eabf57",
+    "profile": "seallink_v2",
+    "authority": "fixture"
+  },
+  "nostr": {
+    "repository": "nostr-protocol/nips",
+    "revision": "adf7c72659a9b4e61231bbf042b9af31e66bd082"
+  }
+}

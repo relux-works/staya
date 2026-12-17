@@ -1,0 +1,19 @@
+digraph Projection {
+  graph [label="Visible copies  /  one public event", labelloc=t, fontsize=20, fontname="Helvetica", pad=.3, bgcolor="#FFFDF6"]
+  node [shape=box,style="rounded,filled",fontname="Helvetica",margin="0.17,0.12",color="#28695D",fillcolor="#E5F2EB"]
+  edge [fontname="Helvetica",fontsize=11,color="#28695D",fontcolor="#164E43"]
+  source [label="Vake note\noriginal ID and author"]
+  ge [label="GE page\norigin Vake"]
+  am [label="AM page\norigin Vake, mirror permitted"]
+  local [label="Apply Vake visibility"]
+  mirror [label="Apply Arabkir visibility"]
+  merge [label="Combine visible copies by event ID\nretain eligible source labels",fillcolor="#FFE2AA"]
+  feed [label="Account view\none item or none after block"]
+  source -> ge
+  source -> am
+  ge -> local [label="validate GE page"]
+  am -> mirror [label="validate AM page"]
+  local -> merge [label="if visible"]
+  mirror -> merge [label="if visible"]
+  merge -> feed [label="apply viewer block"]
+}

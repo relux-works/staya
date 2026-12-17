@@ -1,0 +1,30 @@
+name: reference reader
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify reference reader
+        run: |
+          set -euo pipefail
+          node --version
+          node tools/lab.mjs check
+          node tools/lab.mjs build
+          node --check web/view.js
+          cp build/staya.html "$RUNNER_TEMP/first.html"
+          node tools/lab.mjs build
+          cmp "$RUNNER_TEMP/first.html" build/staya.html
+          # Damaged local input must fail the reviewed digest before rendering.
+          echo altered >> fixtures/streams.json
+          if node tools/lab.mjs check 2>"$RUNNER_TEMP/fixture-error"; then
+            exit 1
+          fi
+          grep -F "fixture pin" "$RUNNER_TEMP/fixture-error"
