@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import tempfile
 import time
 from http.client import HTTPConnection, HTTPException
@@ -240,6 +241,41 @@ def root_data(host, root):
     raise FileNotFoundError
 
 
+def content_response(handler, role, blob):
+    """BEP 19 over a single checked content object. No arbitrary paths or redirects."""
+    size = len(blob)
+    requested = handler.headers.get_all("Range", []) if handler.command == "GET" else []
+    start, stop = 0, size
+    if requested:
+        match = re.fullmatch(r"bytes=([0-9]{0,12})-([0-9]{0,12})", requested[0])
+        if len(requested) == 1 and match and any(match.groups()):
+            left, right = match.groups()
+            start = int(left) if left else max(0, size - int(right))
+            stop = min(size, int(right) + 1) if left and right else size
+        else:
+            start = size
+        if start >= stop:
+            handler.send_response(416)
+            handler.send_header("Content-Range", f"bytes */{size}")
+            handler.send_header("Content-Length", "0")
+            handler.send_header("X-Staya-Lab", "synthetic")
+            handler.end_headers()
+            return
+    handler.send_response(206 if requested else 200)
+    if requested:
+        handler.send_header("Content-Range", f"bytes {start}-{stop - 1}/{size}")
+    handler.send_header("Accept-Ranges", "bytes")
+    handler.send_header("Content-Type", "application/octet-stream" if role == "object" else MEDIA[role])
+    handler.send_header("Content-Length", str(stop - start))
+    handler.send_header("X-Staya-Lab", "synthetic")
+    handler.send_header(
+        "Cache-Control", "public, immutable, max-age=86400" if role == "object" else "no-store"
+    )
+    handler.end_headers()
+    if handler.command != "HEAD":
+        handler.wfile.write(blob[start:stop])
+
+
 def serve(handler, host, route):
     """Allow only fixed local origin labels and content-addressed resource components."""
     parts_url = route.split("/")
@@ -260,14 +296,7 @@ def serve(handler, host, route):
         ):
             role = parts_url[3]
             blob = root_data(host, parts_url[2])[1][role]
-            handler.send_response(200)
-            handler.send_header("Content-Type", MEDIA[role])
-            handler.send_header("Content-Length", str(len(blob)))
-            handler.send_header("X-Staya-Lab", "synthetic")
-            handler.send_header("Cache-Control", "no-store")
-            handler.end_headers()
-            handler.wfile.write(blob)
-            return
+            return content_response(handler, role, blob)
         return handler.error(400, "INVALID_REQUEST")
     except FileNotFoundError:
         return handler.error(404, "ARCHIVE_GAP")

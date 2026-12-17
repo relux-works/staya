@@ -1,0 +1,4 @@
+# Optional. CPython 3.13 for macOS 15+ arm64 and glibc Linux x86_64.
+libtorrent==2.0.15 \
+    --hash=sha256:979e9d0f62293682c4036f5bde32be429af494bf46a3617a47b8d04c26d22245 \
+    --hash=sha256:3bc91507900c80c6435bc6aa8656b2ade176637b0097ba9e3d02142a4c67eaf0

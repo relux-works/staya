@@ -1,4 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+if [ "${1:-}" = swarm ]; then
+    shift
+    exec .temp/network-env/bin/python3 -I -B network/swarm.py "$@"
+fi
 exec .temp/network-env/bin/python3 -I -B network/lab.py "$@"

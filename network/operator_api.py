@@ -20,6 +20,7 @@ import retrieval
 import writers
 import membership
 import member_journal
+import recovery
 
 
 def run(site):
@@ -46,7 +47,8 @@ def run(site):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Staya-Lab", "synthetic")
             self.end_headers()
-            self.wfile.write(content)
+            if self.command != "HEAD":
+                self.wfile.write(content)
 
         def error(self, status, reason):
             return self.reply(status, {"type": "staya-stream-error/1", "code": reason})
@@ -107,6 +109,11 @@ def run(site):
                 return self.error(400, "INVALID_REQUEST")
             except (OSError, RuntimeError, subprocess.TimeoutExpired, sqlite3.Error):
                 return self.error(503, "SOURCE_UNAVAILABLE")
+
+        def do_HEAD(self):
+            if self.path.startswith((base + "lab/content/", base + "objects/")):
+                return self.do_GET()
+            return self.error(404, "SCOPE_UNKNOWN")
 
         def do_GET(self):
             try:
@@ -173,15 +180,10 @@ def run(site):
             if route.startswith(base + "envelopes/"):
                 return self.reply(200, retrieval.content(site, typed=route.removeprefix(base + "envelopes/")))
             if route.startswith(base + "objects/"):
+                if route != self.path:
+                    return self.error(400, "INVALID_REQUEST")
                 data = retrieval.content(site, digest=route.removeprefix(base + "objects/"))
-                self.send_response(200)
-                self.send_header("Content-Type", "application/octet-stream")
-                self.send_header("Content-Length", str(len(data)))
-                self.send_header("Cache-Control", "public, immutable, max-age=86400")
-                self.send_header("X-Staya-Lab", "synthetic")
-                self.end_headers()
-                self.wfile.write(data)
-                return
+                return recovery.content_response(self, "object", data)
             if route == base + "lab/offer":
                 return self.reply(
                     200,
@@ -239,11 +241,9 @@ def run(site):
                     ),
                 )
             if route.startswith((base + "archives/", base + "lab/directories/", base + "lab/content/")):
-                from recovery import serve
-
                 if self.path != route:
                     return self.error(400, "INVALID_REQUEST")
-                return serve(self, site, route.removeprefix(base))
+                return recovery.serve(self, site, route.removeprefix(base))
             if route in (base + "bootstrap", base + "lab"):
                 if url.query:
                     return self.error(400, "INVALID_REQUEST")

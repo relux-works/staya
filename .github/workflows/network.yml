@@ -29,6 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           sh network/setup.sh
+          sh network/setup-swarm.sh
           trap 'network/staya down' EXIT
           network/staya up
           network/staya check
@@ -38,5 +39,6 @@ jobs:
           network/staya up
           network/staya status
           network/staya pause ge
+          network/staya swarm ge --via am
           network/staya rebuild ge --via am
           network/staya resume ge
