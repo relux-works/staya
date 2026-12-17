@@ -81,10 +81,11 @@ struct SignedRecord: Codable, Sendable, Equatable {
 
 struct Publication: Codable, Sendable {
   let name: String
-  let controller: Wire
+  var controller: Wire
   let roles: Wire
   let manifest: Wire
   let records: [SignedRecord]
+  var detached: Wire?
 
   func nameValue() throws -> Wire {
     [
@@ -105,7 +106,8 @@ struct Identity: Codable, Sendable {
   let name: String
   let id: String
   let display: String
-  let controller: Wire
+  var controller: Wire
+  var detached: Wire?
   let roles: Wire
   var epoch: Int
   let seed: Data
@@ -156,6 +158,35 @@ struct Identity: Codable, Sendable {
   }
 
   func l1(_ n: Int) throws -> NameKey { try NameKey(LabHash.derive(seed, "l1/\(n)")) }
+
+  init(successorTo current: Passport, initial: Outpoint) throws {
+    let alias = current.publication.name
+    guard alias.hasPrefix("id/staya-p-"), current.epoch < (1 << 53) - 1 else {
+      throw LabError.malformed
+    }
+    let keys = try Identity(
+      handle: String(alias.dropFirst("id/staya-p-".count)), display: current.display, pet: true)
+    name = alias
+    display = current.display
+    id = current.actorID
+    seed = keys.seed
+    inbox = keys.inbox
+    recovery = keys.recovery
+    roles = keys.roles
+    epoch = current.epoch + 1
+    revision = current.revision
+    registration = initial
+    let prior = try current.publication.controller.field("payload")
+    let new = try keys.controller.field("payload")
+    let proposal = try prior.adding([
+      "controller_epoch": .number(epoch), "prev_ctrl_id": .text(try prior.id()),
+      "controller_policy_sha256": try new.field("controller_policy_sha256"),
+      "recovery_policy_sha256": try new.field("recovery_policy_sha256"),
+      "role_policies_sha256": try new.field("role_policies_sha256"),
+    ])
+    // This is the acceptance until the incumbent supplies the primary signature.
+    controller = try MLSigner(LabHash.derive(keys.seed, "control")).sign(proposal)
+  }
 
   var inboxKey: String {
     get throws {
@@ -236,6 +267,7 @@ struct Identity: Codable, Sendable {
     let manifest = try roleSign(
       "seallink-manifest/2", fields: ["seq": seq, "sets": ["certs": pin]])
     return Publication(
-      name: name, controller: controller, roles: roles, manifest: manifest, records: records)
+      name: name, controller: controller, roles: roles, manifest: manifest, records: records,
+      detached: detached)
   }
 }

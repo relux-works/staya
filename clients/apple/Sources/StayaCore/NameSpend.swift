@@ -117,10 +117,21 @@ struct NameKey {
   }
 
   func update(name: String, value: Wire, from: Outpoint, to: NameKey) throws -> NameSpend {
-    guard to.program != program else { throw LabError.denied }
-    let script =
-      try [UInt8(0x53)] + Self.push(Array(name.utf8)) + Self.push(value.bytes()) + [0x6d, 0x75]
-    return try spend(from, nameScript: script, successor: to)
+    try update(name: name, value: value, from: from, destination: to.program.hex)
+  }
+
+  func update(name: String, value: Wire, from: Outpoint, destination: String) throws -> NameSpend {
+    guard destination != program.hex else { throw LabError.denied }
+    return try sign(
+      Template.update(name: name, value: value, prior: from, destination: destination))
+  }
+
+  // SegWit signatures do not enter the txid. The recipient can commit to
+  // the exact new outpoint without possessing the incumbent's spending key.
+  static func preview(name: String, value: Wire, from: Outpoint, destination: String) throws
+    -> Outpoint
+  {
+    try Template.update(name: name, value: value, prior: from, destination: destination).result
   }
 
   private static func push(_ input: [UInt8]) throws -> [UInt8] {
@@ -137,32 +148,57 @@ struct NameKey {
 
   private func spend(_ prev: Outpoint, nameScript: [UInt8], successor: NameKey) throws -> NameSpend
   {
-    guard prev.program == program.hex, (1_000_000 + Self.fee...Self.budget).contains(prev.value)
-    else {
-      throw IdentityError.invalid("Wrong holder or insufficient test funding.")
-    }
-    func doubleSHA(_ bytes: [UInt8]) -> [UInt8] { LabHash.sha(LabHash.sha(bytes)) }
+    try sign(Template(prior: prev, script: nameScript, destination: successor.program))
+  }
+
+  private struct Template {
     let version = UInt32(0x7100).littleBytes
-    let outpoint = try prev.encoded()
     let sequence = UInt32(0xffff_fffd).littleBytes
     let zero = UInt32(0).littleBytes
-    let amount = prev.value - Self.fee
-    let output = UInt64(amount).littleBytes + Self.vector(nameScript + successor.program)
+    let prior: Outpoint
+    let output: [UInt8]
+    let body: [UInt8]
+    let result: Outpoint
+
+    init(prior: Outpoint, script: [UInt8], destination: [UInt8]) throws {
+      guard (1_000_000 + fee...budget).contains(prior.value),
+        destination.count == 22, destination.starts(with: [0, 20])
+      else { throw LabError.denied }
+      self.prior = prior
+      let amount = prior.value - fee
+      output = UInt64(amount).littleBytes + NameKey.vector(script + destination)
+      body = try [UInt8(1)] + prior.encoded() + [0] + sequence + [1] + output
+      let id = LabHash.sha(LabHash.sha(version + body + zero)).reversed().hex
+      result = Outpoint(txid: id, vout: 0, value: amount, program: destination.hex)
+    }
+    static func update(name: String, value: Wire, prior: Outpoint, destination: String) throws
+      -> Self
+    {
+      guard prior.program != destination else { throw LabError.denied }
+      let script =
+        try [UInt8(0x53)] + NameKey.push(Array(name.utf8)) + NameKey.push(value.bytes()) + [
+          0x6d, 0x75,
+        ]
+      return try Template(
+        prior: prior, script: script, destination: parseHex(destination, count: 22))
+    }
+  }
+
+  private func sign(_ tx: Template) throws -> NameSpend {
+    let prev = tx.prior
+    guard prev.program == program.hex else { throw IdentityError.invalid("Wrong output owner.") }
+    func doubleSHA(_ bytes: [UInt8]) -> [UInt8] { LabHash.sha(LabHash.sha(bytes)) }
+    let outpoint = try prev.encoded()
     let script = Self.vector([0x76, 0xa9, 0x14] + Hash160.of(pub) + [0x88, 0xac])
-    var preimage = version + doubleSHA(outpoint) + doubleSHA(sequence)
+    var preimage = tx.version + doubleSHA(outpoint) + doubleSHA(tx.sequence)
     preimage += outpoint + script + UInt64(prev.value).littleBytes
-    preimage += sequence + doubleSHA(output) + zero + UInt32(1).littleBytes
+    preimage += tx.sequence + doubleSHA(tx.output) + tx.zero + UInt32(1).littleBytes
     var sig = [UInt8](repeating: 0, count: 72)
     var pk = [UInt8](repeating: 0, count: 33)
     let length = staya_l1(seed, doubleSHA(preimage), &pk, &sig)
     guard (8...72).contains(length), pk == pub else { throw LabError.signature }
     let witness = [UInt8(2)] + Self.vector(Array(sig.prefix(Int(length))) + [1]) + Self.vector(pk)
-    var body = [UInt8(1)] + outpoint + [0] + sequence
-    body += [1] + output
-    let raw = version + [0, 1] + body + witness + zero
-    let id = doubleSHA(version + body + zero).reversed().hex
-    return NameSpend(
-      raw: raw.hex,
-      outpoint: Outpoint(txid: id, vout: 0, value: amount, program: successor.program.hex))
+    let raw = tx.version + [0, 1] + tx.body + witness + tx.zero
+    return NameSpend(raw: raw.hex, outpoint: tx.result)
   }
 }

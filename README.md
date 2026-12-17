@@ -8,6 +8,8 @@ One reader, two communities, replaceable operators. Start with a neighborhood in
 
 Register a person and a pet with separate local keys, confirm a second manager in another wallet and issue two independently revocable collar instances. Open an anonymous card through either operator, send one encrypted note, and verify recovery after the home HTTP service stops. [Wallet guide and trust boundaries](docs/identity-lab.md) · [Pinned verifier inputs](network/authority.lock.json).
 
+Two holders can also [transfer control of a pet profile](docs/identity-lab.md#transfer-control-between-wallets) using separate encrypted wallets. The original registration, actor and active tags survive the change. New control and recovery keys take effect together.
+
 The Apple wallet signs ML-DSA-65 statements and regtest name transactions on the client. Operators verify the selected public proofs against mined names using a pinned SealLink 4A candidate. Everything runs locally. The feed demonstration still uses its own synthetic author. Keep real data and mainnet funds out of this pilot.
 
 ## Run the network

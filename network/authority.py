@@ -167,7 +167,10 @@ def certs(pub, *, check=False):
 def validate_publication(pub):
     certs(pub, check=True)
     cr = pub["controller"]["payload"]
+    fields(pub["roles"], ("manifest",))
+    require("terminated" not in cr and len(policy_keys(pub)) == 3, "CONTROLLER_CONTINUITY_INVALID")
     if "prev_ctrl_id" not in cr:
+        require("detached" not in pub, "CONTROLLER_CONTINUITY_INVALID")
         source = {
             k: cr[k]
             for k in (
@@ -185,6 +188,64 @@ def validate_publication(pub):
         )
         require(cr["controller_policy_sha256"] == sl.object_id(pub["controller"]["policy"]), "WIRE_SIGNATURE")
     return sl.jcs_encode(publication_value(pub))
+
+
+def policy_keys(pub):
+    p = pub["controller"]["payload"]
+    return {p["controller_policy_sha256"], p["recovery_policy_sha256"], pub["roles"]["manifest"]}
+
+
+def validate_transition(pub, prior, output_program):
+    """Accept only the lab's genesis, unchanged control or complete row 7b.
+
+    Check this before any batch spends and again when importing from a peer.
+    Cold observation still replays the full upstream controller reducer.
+    """
+    p = pub["controller"]["payload"]
+    if prior is None:
+        require("prev_ctrl_id" not in p, "CONTROLLER_CONTINUITY_INVALID")
+        return False
+    old = prior["controller"]["payload"]
+    if p == old:
+        require(
+            all(pub.get(key) == prior.get(key) for key in ("controller", "roles", "detached")),
+            "CONTROLLER_CONTINUITY_INVALID",
+        )
+        return False
+    require(
+        pub["name"].startswith("id/staya-p-")
+        and pub["name"] == prior["name"]
+        and all(p[k] == old[k] for k in ("network", "genesis", "created_at", "genesis_nonce", "actor_id"))
+        and p.get("prev_ctrl_id") == sl.object_id(old)
+        and p["controller_epoch"] == old["controller_epoch"] + 1
+        and not policy_keys(prior) & policy_keys(pub),
+        "CONTROLLER_CONTINUITY_INVALID",
+    )
+    require(sl.object_id(pub["controller"]["policy"]) == old["controller_policy_sha256"], "WIRE_SIGNATURE")
+    proofs = pub.get("detached", {})
+    require(isinstance(proofs, dict))
+    required = {
+        "recovery_consent": old["recovery_policy_sha256"],
+        "successor_acceptance": p["controller_policy_sha256"],
+    }
+    require(required.keys() <= proofs.keys(), "CONTROLLER_PROOF_UNAVAILABLE", 503)
+    fields(proofs, required)
+    for role, expected in required.items():
+        proof = proofs[role]
+        fields(proof, ("policy", "sigs"))
+        require(sl.object_id(proof["policy"]) == expected, "WIRE_SIGNATURE")
+        check_envelope({"payload": p, **proof}, "seallink-controller-record/2")
+    body = next((r["body"] for r in pub["records"] if "body" in r), {})
+    require(body.get("handover_program") == output_program, "NAME_WRITER_UNVERIFIED")
+    before = next((r["body"] for r in prior["records"] if "body" in r), {})
+    require(
+        body["instances"] == before["instances"]
+        and all(body["card"][k] == before["card"][k] for k in ("display", "species", "state"))
+        and len(body["routes"]) == 1
+        and len(pub["records"]) == 2,
+        "PROFILE_MISMATCH",
+    )
+    return True
 
 
 def database(site):
@@ -220,14 +281,17 @@ def collect(site, packet):
     height = rpc(site, "getblockheader", raw["blockhash"])["height"]
     actor = pub["controller"]["payload"]["actor_id"]
     with closing(database(site)) as db, db:
+        predecessor = None
         if txid != registration:
-            require(
-                db.execute(
-                    "SELECT 1 FROM evidence WHERE name=? AND actor=? AND txid=?", (alias, actor, registration)
-                ).fetchone(),
-                "CONTROLLER_PROOF_UNAVAILABLE",
-                503,
-            )
+            vin = raw["vin"]
+            require(len(vin) == 1 and vin[0]["vout"] == 0, "WRONG_PREDECESSOR")
+            row = db.execute(
+                "SELECT packet FROM evidence WHERE name=? AND actor=? AND registration=? AND txid=?",
+                (alias, actor, registration, vin[0]["txid"]),
+            ).fetchone()
+            require(row, "CONTROLLER_PROOF_UNAVAILABLE", 503)
+            predecessor = json.loads(row[0])["publication"]
+        validate_transition(pub, predecessor, parsed["trailing_script_pubkey"])
         data = encode(packet)
         prior = db.execute("SELECT packet FROM evidence WHERE txid=?", (txid,)).fetchone()
         if prior:
@@ -368,6 +432,20 @@ class Subject:
                 manager=args,
             )
         )
+
+    def ancestry(self):
+        """Prior controller links in forward order, without historical private material."""
+        result = []
+        p = self.publication["controller"]["payload"]
+        while "prev_ctrl_id" in p:
+            key = p["prev_ctrl_id"]
+            env = self.bundle["controller_records"][key]
+            p = env["payload"]
+            item = {"controller": env, "roles": self.bundle["role_policy_maps"][p["role_policies_sha256"]]}
+            if key in self.bundle["detached_proofs"]:
+                item["detached"] = self.bundle["detached_proofs"][key]
+            result.append(item)
+        return list(reversed(result))
 
     def summary(self):
         return {

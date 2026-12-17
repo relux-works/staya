@@ -71,7 +71,12 @@ def validate_body(record, alias, identity):
         public_text(body["display"], 80)
         require(decode(body["inbox_key"], 65)[0] == 4, "WIRE_KEY")
         return
-    fields(body, ("type", "card", "routes", "instances"))
+    fields(body, ("type", "card", "routes", "instances"), ("handover_program",))
+    if "handover_program" in body:
+        require(
+            identity["controller_epoch"] > 1 and re.fullmatch("0014[0-9a-f]{40}", body["handover_program"]),
+            "NAME_WRITER_UNVERIFIED",
+        )
     require(body["type"] == "staya-lab-rescue/1")
     card = body["card"]
     fields(
@@ -163,6 +168,7 @@ def passport(site, path):
             missing += 1
     return {
         "subject": pet.summary(),
+        "ancestry": pet.ancestry(),
         "card": body["card"],
         "managers": managers,
         "unconfirmed": missing,

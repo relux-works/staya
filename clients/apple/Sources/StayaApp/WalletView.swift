@@ -213,7 +213,9 @@ struct WalletView: View {
       Text(family.ownerName).monospaced()
       Text(family.ownerID).font(.caption).textSelection(.enabled)
       Button("Export encrypted backup", systemImage: "square.and.arrow.up") { model.backup() }
-      if family.awaitingReceipt {
+      if family.transferResponse != nil {
+        Text("Waiting for the holder's on-chain handover.").foregroundStyle(.orange)
+      } else if family.awaitingReceipt {
         Text("Registration or update pending. Retry the same approved request.").foregroundStyle(
           .orange)
         if family.pendingTransaction {
@@ -243,6 +245,10 @@ struct WalletView: View {
           }
         }
       }
+    }
+    if !family.awaitingReceipt || family.transferResponse != nil {
+      TransferSection(family: family)
+        .id(family.ownerID)
     }
     if !family.awaitingReceipt {
       Section("Private sighting reports") {

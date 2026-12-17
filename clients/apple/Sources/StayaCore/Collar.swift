@@ -86,6 +86,7 @@ public struct PublicManager: Codable, Sendable, Identifiable {
 
 public struct Passport: Codable, Sendable {
   let subject: ObservedSubject
+  var ancestry: [ControllerStep]?
   let card: Wire
   let publication: Publication
   public let managers: [PublicManager]
@@ -108,7 +109,7 @@ public struct Passport: Codable, Sendable {
       tag == (ticket.instance == nil ? "reference" : "instance"),
       subject.reference == walletReference
     else { throw LabError.wrongSource }
-    try publication.check(actor: actorID, epoch: epoch)
+    try publication.check(actor: actorID, epoch: epoch, ancestry: ancestry ?? [])
     guard let profile = publication.records.first(where: { $0.section == Section.rescue }),
       let body = profile.body, body["card"] == card, card["epoch"]?.integer == epoch,
       card["pet_actor"]?.string == actorID, card["sequence"]?.integer == subject.revision,
@@ -162,29 +163,21 @@ let walletReference = "4fa3187dc51c8c8fcb70209fdea32fe2421d9974"
 extension Publication {
   // The placing operator supplies the full ledger walk. The client additionally
   // checks the signed bytes and recomputes the complete small directory locally.
-  func check(actor: String, epoch: Int) throws {
-    let cr = try controller.field("payload")
+  func check(actor: String, epoch: Int, ancestry: [ControllerStep] = []) throws {
+    let path = ancestry + [ControllerStep(self)]
+    guard epoch == path.count else { throw LabError.signature }
+    try path[0].genesis(actor: actor)
+    for (previous, next) in zip(path, path.dropFirst()) { try next.verify(after: previous) }
+    try checkContents(actor: actor, epoch: epoch)
+  }
+
+  func checkContents(actor: String, epoch: Int) throws {
     let manifestPayload = try manifest.field("payload")
-    let preimageKeys = [
-      "network", "genesis", "created_at", "genesis_nonce", "controller_policy_sha256",
-      "recovery_policy_sha256",
-    ]
-    var preimage = [String: Wire]()
-    for k in preimageKeys { preimage[k] = try cr.field(k) }
-    guard epoch == 1, cr["prev_ctrl_id"] == nil,
-      cr["type"] == "seallink-controller-record/2", cr["actor_id"]?.string == actor,
-      cr["network"]?.string == LabHash.network, cr["genesis"]?.string == LabHash.genesis,
-      cr["controller_epoch"]?.integer == epoch, cr["terminated"] != true,
-      LabHash.tag("seallink-actor-id/2", try Wire.object(preimage).bytes()).hex == actor,
-      let ctrl = cr["controller_policy_sha256"]?.string,
-      let role = roles["manifest"]?.string, try roles.id() == cr["role_policies_sha256"]?.string,
+    guard let role = roles["manifest"]?.string,
       manifestPayload["type"] == "seallink-manifest/2",
       let seq = manifestPayload["seq"]?.integer,
       let setPin = manifestPayload["sets"]?["certs"], setPin["seq"]?.integer == seq
-    else {
-      throw LabError.signature
-    }
-    try MLSigner.verify(controller, expected: ctrl)
+    else { throw LabError.signature }
     for env in [manifest] + records.map(\.envelope) {
       let p = try env.field("payload")
       try MLSigner.verify(env, expected: role)

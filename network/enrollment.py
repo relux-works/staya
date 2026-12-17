@@ -245,6 +245,7 @@ def validate_changes(db, op, changes):
         alias = name.encode()
         actor = pub["controller"]["payload"]["actor_id"]
         if "commit" in change:
+            auth.validate_transition(pub, None, None)
             require(name in funded and funded[name]["actor"] == actor, "WRONG_RECIPIENT")
             require(available(name), "NAME_IN_USE", 409)
             coin = funded[name]
@@ -272,6 +273,8 @@ def validate_changes(db, op, changes):
             require(
                 details["op"] == "NAME_UPDATE" and old_program != final["program"], "NAME_WRITER_UNVERIFIED"
             )
+            if auth.validate_transition(pub, existing["publication"], final["program"]):
+                check_handover_contact(pub, changes)
             old_pin = auth.publication_value(existing["publication"])
             require(
                 old_pin == auth.publication_value(pub)
@@ -285,6 +288,37 @@ def validate_changes(db, op, changes):
         rolls.extend(lease_steps(packet, final, change.get("renewals", [])))
     require(set(funded) == {c["publication"]["name"] for c in changes if "commit" in c}, "WRONG_RECIPIENT")
     return commits, packets, rolls
+
+
+def check_handover_contact(pet, changes):
+    """The successor's fresh bilateral contact must be part of the prepared batch."""
+    card = next(r["body"] for r in pet["records"] if "body" in r)
+    route = card["routes"][0]
+    manager = next((c["publication"] for c in changes if c["publication"]["name"] == route["name"]), None)
+    require(manager is not None, "CONTACT_MISMATCH")
+    profile = next((r["body"] for r in manager["records"] if "body" in r), {})
+    require(
+        profile.get("inbox_key") == route["inbox_key"] and profile.get("actor_id") == route["actor_id"],
+        "CONTACT_MISMATCH",
+    )
+    link_id = route["subject_statement_id"]
+    for pub, peer, direction in ((pet, manager, "subject"), (manager, pet, "manager")):
+        other = peer["controller"]["payload"]
+        for rec in pub["records"]:
+            p = rec["envelope"]["payload"]
+            subject = p["subject"]
+            if (
+                subject.get("peer_actor_id") != other["actor_id"]
+                or subject.get("direction_role") != direction
+            ):
+                continue
+            require(subject["peer_controller_epoch"] == other["controller_epoch"], "CONTACT_MISMATCH")
+            require("contact" in subject.get("roles", ()), "CONTACT_MISMATCH")
+            match = sl.object_id(p) if direction == "subject" else subject["managed_statement_id"]
+            require(match == link_id, "CONTACT_MISMATCH")
+            break
+        else:
+            raise auth.Refusal("CONTACT_MISMATCH")
 
 
 def publish(req):

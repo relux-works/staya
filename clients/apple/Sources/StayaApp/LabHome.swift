@@ -199,6 +199,11 @@ final class WalletModel {
     let confirmed = try await client.resume(
       next, vault: vault, file: active, refreshExpired: refreshExpired)
     family = confirmed
+    if confirmed.transferResponse != nil {
+      notice =
+        "Saved the proposed keys locally. Export an encrypted backup before sending the acceptance."
+      return
+    }
     if !confirmed.replicated {
       notice = "Published locally. Sync the second operator before issuing a tag."
       return

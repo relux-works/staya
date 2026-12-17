@@ -38,7 +38,7 @@ struct Batch: Codable, Sendable {
 }
 
 struct Published: Codable, Sendable {
-  struct Receipt: Codable, Sendable {
+  struct Receipt: Codable, Equatable, Sendable {
     let name: String
     let registration: String
     let txid: String
@@ -84,10 +84,17 @@ extension Identity {
     }
     revision += 1
     outpoint = next.outpoint
+    let raw = try schedule(after: next.outpoint, value: value, count: renew)
+    return Change(
+      publication: signed, commit: commitment?.raw, transaction: next.raw, renewals: raw)
+  }
+
+  mutating func schedule(after start: Outpoint, value: Wire, count: Int) throws -> [String] {
+    guard (0...8).contains(count) else { throw IdentityError.corruptWallet }
     scheduled = []
     var raw = [String]()
-    var prior = next.outpoint
-    for step in 0..<renew {
+    var prior = start
+    for step in 0..<count {
       guard prior.value >= 1_000_000 + NameKey.fee else { break }
       let roll = try l1(keyIndex + step).update(
         name: name, value: value, from: prior, to: l1(keyIndex + step + 1))
@@ -95,8 +102,7 @@ extension Identity {
       scheduled.append(prior)
       raw.append(roll.raw)
     }
-    return Change(
-      publication: signed, commit: commitment?.raw, transaction: next.raw, renewals: raw)
+    return raw
   }
 
   mutating func observe(_ txid: String?) throws {
@@ -124,6 +130,9 @@ public struct Household: Codable, Sendable {
   var pending: Batch?
   var lastReceipt: Published?
   var invitation: ManagerInvite?
+  var outgoing: TransferOffer?
+  var incoming: IncomingTransfer?
+  var transferReceipts: [Published.Receipt]?
   let renewalCount: Int
   public var ownerName: String { owner.name }
   public var ownerDisplay: String { owner.display }
@@ -131,7 +140,7 @@ public struct Household: Codable, Sendable {
   public var petDisplay: String? { pet?.display }
   public var petName: String? { pet?.name }
   public var petID: String? { pet?.id }
-  public var awaitingReceipt: Bool { funding != nil || pending != nil }
+  public var awaitingReceipt: Bool { funding != nil || pending != nil || incoming != nil }
   public var replicated: Bool { lastReceipt?.mirrored == true }
   public var petState: RescueState { state }
   public var tagIDs: [String] { tags }
@@ -239,7 +248,7 @@ public struct Household: Codable, Sendable {
       recipients: targets)
   }
 
-  mutating func refreshCard() throws {
+  mutating func refreshCard(destination: String? = nil) throws {
     guard var animal = pet, !managers.isEmpty else { throw IdentityError.missing }
     let contacts: Wire = .list(managers.map(\.route))
     let tagHashes = try tags.map { tag in
@@ -252,12 +261,12 @@ public struct Household: Codable, Sendable {
       "manager_refs": .list(managers.map { .text($0.statementID) }),
       "contact_ref": .text(try contacts.id()),
     ]
-    try animal.profile(
-      section: Section.rescue,
-      body: [
-        "type": "staya-lab-rescue/1", "card": card, "routes": contacts,
-        "instances": .list(tagHashes),
-      ])
+    var body: Wire = [
+      "type": "staya-lab-rescue/1", "card": card, "routes": contacts,
+      "instances": .list(tagHashes),
+    ]
+    if let destination { body = try body.adding(["handover_program": .text(destination)]) }
+    try animal.profile(section: Section.rescue, body: body)
     pet = animal
   }
 
@@ -283,6 +292,7 @@ public struct Household: Codable, Sendable {
     var changes = [Change]()
     if ownerChanged { changes.append(try updated.owner.issue(nil, renew: renewalCount)) }
     if petChanged {
+      updated.outgoing = nil
       try updated.refreshCard()
       guard updated.pet != nil else { throw IdentityError.missing }
       changes.append(try updated.pet!.issue(nil, renew: renewalCount))
@@ -295,6 +305,19 @@ public struct Household: Codable, Sendable {
     guard let pending, pending.operation == reply.operation,
       pending.changes.count == reply.names.count
     else { throw LabError.wrongSource }
+    if let transferReceipts {
+      guard transferReceipts == reply.names else { throw LabError.wrongSource }
+      pet = nil
+      managers = []
+      tags = []
+      invitation = nil
+      outgoing = nil
+      self.transferReceipts = nil
+      state = .normal
+      self.pending = nil
+      lastReceipt = reply
+      return
+    }
     for (request, receipt) in zip(pending.changes, reply.names) {
       let subject = receipt.name == owner.name ? owner : pet
       guard request.publication.name == receipt.name, subject?.name == receipt.name,

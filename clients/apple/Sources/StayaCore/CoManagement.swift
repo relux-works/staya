@@ -25,7 +25,7 @@ public struct ManagerInvite: Codable, Sendable {
 }
 
 struct ManagerProfile: Decodable, Sendable {
-  let name, actor, source, registration, reference: String
+  let name, actor, source, registration, reference, txid: String
   let epoch, revision: Int
   let profile: Wire
   let publication: Publication
