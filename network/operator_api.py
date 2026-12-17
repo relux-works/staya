@@ -213,8 +213,12 @@ def run(site):
                 writers.verify(site, evidence["event"], evidence)
                 return self.reply(200, evidence)
             if route.startswith(base + "lab/circle/"):
-                name = authority.actor_name("id/staya-o-" + route.removeprefix(base + "lab/circle/"))
+                authority.require(self.path == route, "INVALID_REQUEST", 400)
+                name = authority.registered(route.removeprefix(base + "lab/circle/"), "id/staya-o-")
                 org = authority.Subject(site, name, authority.observe_view(site, [name]))
+                authority.require(
+                    authority.profile_kind(org.publication) == authority.ORGANIZATION, "PROFILE_MISMATCH"
+                )
                 org.selected(authority.ORGANIZATION)
                 return self.reply(200, dict(org.summary(), publication=org.publication))
             if route.startswith(base + "lab/section/"):
@@ -223,8 +227,12 @@ def run(site):
                 subject = authority.Subject(site, name, authority.observe_view(site, [name]))
                 return self.reply(200, subject.private_section_proof())
             if route.startswith(base + "lab/person/"):
-                name = authority.actor_name("id/staya-u-" + route.removeprefix(base + "lab/person/"))
+                authority.require(self.path == route, "INVALID_REQUEST", 400)
+                name = authority.registered(route.removeprefix(base + "lab/person/"), "id/staya-u-")
                 subject = authority.Subject(site, name, authority.observe_view(site, [name]))
+                authority.require(
+                    authority.profile_kind(subject.publication) == authority.PERSON, "PROFILE_MISMATCH"
+                )
                 profile = subject.selected(authority.PERSON)
                 return self.reply(
                     200, dict(subject.summary(), profile=profile["body"], publication=subject.publication)

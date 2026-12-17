@@ -2,9 +2,24 @@
 
 This is a disposable, opt-in integration for **Namecoin regtest**. The local stack runs a separate Apple key store and two lab operators. A person and a pet have separate actors, registrations, rolling output keys and post-quantum records. The operator checks the reference controller and current cert paths against a fresh two-node observation. The public feed's shared demonstration key remains independent of every wallet key.
 
+## Choosing a name
+
+| Typed handle | Exact regtest name |
+|---|---|
+| `staya/ivan`, `staya/rex` or `staya/club` | Same string for any of the three actor kinds |
+| `ivan` as a person | `id/staya-u-ivan` |
+| `rex` as a pet | `id/staya-p-rex` |
+| `club` as an organization | `id/staya-o-club` |
+
+The slug has 1–24 lowercase ASCII letters, digits or dashes and begins with a letter or digit. Qualified names share one namespace. A person, animal and organization cannot all register `staya/rex` simultaneously. The selected public profile supplies the kind. A typed name by itself authorizes no operation. The current registration cannot switch kinds. After expiry a new registration has a separate identity and cannot inherit the earlier collar, membership or key.
+
+Use the same spelling for invitations, recipient selection and transfers. An explicit name never falls back to the bare handle or vice versa. Wallet files use a flat local filename. They retain the exact public name inside the encrypted backup. Upgrading does not rename existing registrations or move their coins. Earlier readers may reject new spellings. The app does not reserve the prefix or imply that the same mainnet names are available.
+
+Names are public and can identify a person or association. Use disposable non-identifying names for experiments. The offline example creates synthetic `staya/ivan` and `staya/rex` records only on an isolated fresh chain.
+
 ## Try the end-to-end path
 
-These steps create personal wallets. The separate [circle workflow](circles.md) registers an organization under `id/staya-o-` with its own roster and revocation outputs.
+These steps create personal wallets. The separate [circle workflow](circles.md) registers an organization with its own roster and revocation outputs.
 
 1. Start the [two operators](regtest.md). Open the [native client](../clients/apple/README.md). Select Wallet and register a human and pet together, or add a pet to an existing human later. Use invented data. Handles are 1–24 lowercase ASCII letters, digits or hyphens, beginning with a letter or digit. The two namespaces are `id/staya-u-` and `id/staya-p-`. Display and species are independent.
 2. Read the cost and publication choices. Choose a new local passphrase. No service sees that passphrase. A 15-minute lab offer covers 0.20 test NMC per name. The wallet signs two fixed-fee (0.002 each) spends to register. It can separately authorize up to eight additional 0.002 rolling renewals of exactly that revision. Only synthetic regtest value is used. Control and recovery each have a separate 1-of-1 key in the encrypted wallet. They share one failure domain. A real deployment needs independently guarded recovery.

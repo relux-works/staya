@@ -15,7 +15,8 @@
       "StayaSample.json")
     let api = WalletNetwork()
     var h = try Household(
-      handle: "ivan", display: "Ivan", petHandle: "rex", petDisplay: "Rex", publish: true)
+      handle: "staya/ivan", display: "Ivan", petHandle: "staya/rex", petDisplay: "Rex",
+      publish: true)
     try h.funded(try await api.fund(#require(h.funding)))
     try h.confirmed(try await api.send(#require(h.pending)))
     let ref = try h.collar(instance: nil)

@@ -137,7 +137,7 @@ struct TransferSection: View {
         "You will be the only listed contact. Keep the same tags. Earlier private records are excluded."
       )
       Button("Accept with new keys") { confirm = .accept }
-        .disabled("id/staya-u-" + offer.recipient != family.ownerName)
+        .disabled(!family.matchesPersonHandle(offer.recipient))
     }
   }
 

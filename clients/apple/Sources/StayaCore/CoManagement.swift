@@ -30,7 +30,8 @@ struct ManagerProfile: Decodable, Sendable {
   let profile: Wire
   let publication: Publication
   func check(handle: String, site: Site) throws {
-    guard reference == walletReference, source == site.rawValue, name == "id/staya-u-" + handle,
+    guard reference == walletReference, source == site.rawValue,
+      name == ActorName.person.registered(handle),
       publication.name == name,
       publication.records.first(where: { $0.section == Section.person })?.body == profile,
       profile["actor_id"]?.string == actor, profile["name"]?.string == name,
@@ -42,7 +43,7 @@ struct ManagerProfile: Decodable, Sendable {
 
 extension WalletNetwork {
   func manager(_ handle: String, from site: Site) async throws -> ManagerProfile {
-    guard handle.wholeMatch(of: /[a-z0-9][a-z0-9-]{0,23}/) != nil else {
+    guard ActorName.person.registered(handle) != nil else {
       throw IdentityError.invalid("Enter the registered manager handle.")
     }
     let profile: ManagerProfile = try await call("person/" + handle, site: site)
@@ -70,7 +71,7 @@ extension Household {
     -> Self
   {
     guard consent else { throw IdentityError.noConsent }
-    guard !awaitingReceipt, offer.actor == ownerID, "id/staya-u-" + offer.manager == ownerName
+    guard !awaitingReceipt, offer.actor == ownerID, matchesPersonHandle(offer.manager)
     else {
       throw LabError.denied
     }

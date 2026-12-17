@@ -63,11 +63,18 @@ public struct WalletFile: Sendable {
       throw IdentityError.incorrectPassword
     }
     let wallet = try JSONDecoder().decode(Household.self, from: plain)
-    guard wallet.owner.name.hasPrefix(wallet.isOrganization ? "id/staya-o-" : "id/staya-u-"),
+    let expected: ActorName = wallet.isOrganization ? .organization : .person
+    guard expected.handle(wallet.owner.name) != nil,
       wallet.owner.seed.count == 32,
       wallet.renewalCount == 0 || wallet.renewalCount == 8
     else { throw IdentityError.corruptWallet }
     return wallet
+  }
+
+  public static func newLocation(handle: String) throws -> URL {
+    guard ActorName.person.registered(handle) != nil else { throw LabError.denied }
+    let label = handle.replacingOccurrences(of: "/", with: "-")
+    return try directory().appendingPathComponent(label + "-" + UUID().uuidString + ".staya")
   }
 
   public static func directory() throws -> URL {

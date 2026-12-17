@@ -148,7 +148,7 @@ def eligible(site, event):
             return False
         _, _, alias, identity, registration, txid, epoch, binding = actor[0]
         if (
-            not alias.startswith("id/staya-u-")
+            not re.fullmatch(r"(?:id/staya-u-|staya/)[a-z0-9][a-z0-9-]{0,23}", alias)
             or epoch != "1"
             or not all(HEX.fullmatch(v) for v in (identity, registration, txid, binding))
             or tags(event, "staya-scope") != [["staya-scope", "1", scope("ge")]]

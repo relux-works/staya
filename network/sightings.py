@@ -72,7 +72,11 @@ def fetch(site, req, raw, authorization):
     fields(req, ("name", "nonce", "actor"))
     auth.hex64(req["nonce"])
     handle = auth.actor_name(req["name"])
-    require(handle.startswith("id/staya-u-") and authorization.startswith("Nostr "), "ACCESS_DENIED", 403)
+    require(
+        handle.startswith(("id/staya-u-", "staya/")) and authorization.startswith("Nostr "),
+        "ACCESS_DENIED",
+        403,
+    )
     event = json.loads(base64.b64decode(authorization[6:], validate=True))
     now = int(time.time())
     require(

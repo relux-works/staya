@@ -6,6 +6,8 @@ One reader, two communities, replaceable operators. Start with a neighborhood in
 
 ## Wallet and rescue pilot
 
+Enter `staya/ivan` and `staya/rex` to request those exact public regtest names. A bare handle still selects the existing `id/staya-…` spelling. The [name rules](docs/identity-lab.md#choosing-a-name) explain shared uniqueness, old wallets and privacy.
+
 The [Swift light reader](docs/regtest-reader.md) checks public transaction inclusion against headers fetched directly from both local Namecoin peers. An optional, read-only iPhone sample replays two name operations and two public archives offline.
 
 Register a person and a pet with separate local keys, confirm a second manager in another wallet and issue two independently revocable collar instances. Open an anonymous card through either operator, send one encrypted note, and verify recovery after the home HTTP service stops. [Wallet guide and trust boundaries](docs/identity-lab.md) · [Pinned verifier inputs](network/authority.lock.json).

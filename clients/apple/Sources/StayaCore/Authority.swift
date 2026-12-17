@@ -125,7 +125,8 @@ struct Identity: Codable, Sendable {
   var openings: [String: PrivateOpening]?
 
   init(handle: String, display: String, pet: Bool, organization: Bool = false) throws {
-    guard handle.wholeMatch(of: /[a-z0-9][a-z0-9-]{0,23}/) != nil,
+    let kind: ActorName = organization ? .organization : pet ? .pet : .person
+    guard let registered = kind.registered(handle),
       !display.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       display.unicodeScalars.count <= 80
     else {
@@ -146,7 +147,7 @@ struct Identity: Codable, Sendable {
     ]
     let id = LabHash.tag("seallink-actor-id/2", try pre.bytes()).hex
     let roles: Wire = ["manifest": .text(try manifest.policy.id())]
-    self.name = "id/staya-" + (organization ? "o-" : pet ? "p-" : "u-") + handle
+    self.name = registered
     self.id = id
     self.display = display.precomposedStringWithCanonicalMapping
     self.seed = seed
@@ -165,11 +166,11 @@ struct Identity: Codable, Sendable {
 
   init(successorTo current: Passport, initial: Outpoint) throws {
     let alias = current.publication.name
-    guard alias.hasPrefix("id/staya-p-"), current.epoch < (1 << 53) - 1 else {
+    guard let handle = ActorName.pet.handle(alias), current.epoch < (1 << 53) - 1 else {
       throw LabError.malformed
     }
     let keys = try Identity(
-      handle: String(alias.dropFirst("id/staya-p-".count)), display: current.display, pet: true)
+      handle: handle, display: current.display, pet: true)
     name = alias
     display = current.display
     id = current.actorID

@@ -31,7 +31,7 @@ extension Note {
     let markers = tags.filter { $0.first == "staya-actor" }
     guard markers.count == 1, let values = markers.first, values.count == 8,
       values[1] == "1", values[6] == "1",
-      values[2].wholeMatch(of: /id\/staya-u-[a-z0-9][a-z0-9-]{0,23}/) != nil,
+      ActorName.person.handle(values[2]) != nil,
       hasTag("staya-audience", "public"), hasTag("staya-scope", Site.ge.scope),
       tags.filter({ $0.first == "staya-request" }).count == 1,
       !tags.contains(where: { $0.first == "staya-pet" })

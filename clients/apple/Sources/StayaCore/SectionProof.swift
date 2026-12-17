@@ -59,7 +59,7 @@ struct SectionEvidence: Codable, Sendable {
     // New observations below must use the active operator lock.
     guard
       [walletReference, "4fa3187dc51c8c8fcb70209fdea32fe2421d9974"].contains(subject.reference),
-      subject.name.hasPrefix(kind == .care ? "id/staya-p-" : "id/staya-u-"),
+      (kind == .care ? ActorName.pet : .person).handle(subject.name) != nil,
       subject.height > 0, subject.revision > 0,
       let role = controllers.last?.roles["manifest"]?.string
     else { throw LabError.wrongSource }
@@ -120,7 +120,7 @@ extension WalletNetwork {
   func sectionEvidence(_ kind: DisclosureKind, name: String, site: Site) async throws
     -> SectionEvidence
   {
-    guard name.wholeMatch(of: /id\/staya-[up]-[a-z0-9][a-z0-9-]{0,23}/) != nil else {
+    guard (kind == .care ? ActorName.pet : .person).handle(name) != nil else {
       throw LabError.denied
     }
     let evidence: SectionEvidence

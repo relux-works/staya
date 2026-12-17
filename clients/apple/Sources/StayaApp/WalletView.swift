@@ -164,6 +164,10 @@ struct WalletView: View {
   private var petFields: some View {
     Group {
       TextField("Pet handle", text: $petHandle)
+        .autocorrectionDisabled()
+        #if os(iOS)
+          .textInputAutocapitalization(.never)
+        #endif
       TextField("Pet display name", text: $petName)
       TextField("Species", text: $species)
     }
@@ -175,8 +179,14 @@ struct WalletView: View {
         Toggle("Register a separate organization", isOn: $organization)
           .onChange(of: organization) { consent = false }
         TextField("Your handle", text: $handle)
+          .autocorrectionDisabled()
+          #if os(iOS)
+            .textInputAutocapitalization(.never)
+          #endif
         TextField("Your display name", text: $display)
-        Text("Use 1–24 lowercase letters, numbers or dashes for each handle.").font(.caption)
+        Text(
+          "Enter staya/ivan or staya/rex for an exact public name. A bare handle keeps the legacy id/staya- prefix. Use 1–24 lowercase letters, digits or dashes after the prefix."
+        ).font(.caption)
         if organization {
           Text(
             "The issuer controls an invitation-only circle. This is a separate organization from the two neighborhood operators."

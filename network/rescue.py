@@ -56,9 +56,9 @@ def public_text(value, limit):
     return value
 
 
-def validate_body(record, alias, identity):
+def validate_body(record, alias, identity, kind):
     body = record["body"]
-    if alias.startswith("id/staya-o-"):
+    if kind == auth.ORGANIZATION:
         fields(body, ("type", "name", "display", "admission", "actor_id", "role"))
         require(
             body["type"] == "staya-lab-circle/1"
@@ -70,7 +70,7 @@ def validate_body(record, alias, identity):
         )
         public_text(body["display"], 80)
         return
-    if alias.startswith("id/staya-u-"):
+    if kind == auth.PERSON:
         fields(body, ("type", "actor_id", "name", "display", "inbox_key"), ("inbox_reader",))
         if "inbox_reader" in body:
             hex64(body["inbox_reader"])
@@ -112,7 +112,7 @@ def validate_body(record, alias, identity):
     )
     for route in routes:
         fields(route, ("name", "actor_id", "inbox_key", "subject_statement_id"))
-        require(actor_name(route["name"]).startswith("id/staya-u-"))
+        require(actor_name(route["name"]).startswith(("id/staya-u-", "staya/")))
         hex64(route["actor_id"])
         hex64(route["subject_statement_id"])
         require(decode(route["inbox_key"], 65)[0] == 4, "WIRE_KEY")
@@ -129,11 +129,11 @@ def passport(site, path):
     registration, vout, actor, instance = locator(path)
     require(vout == 0, "REGISTRATION_MISMATCH", 409)
     alias = auth.alias_for(site, registration)
-    require(alias.startswith("id/staya-p-"), "REGISTRATION_MISMATCH", 409)
     # Hints only select which independent name histories to fetch.
     packet, _ = auth.history(site, alias)
     require(
-        packet["registration"] == registration
+        auth.profile_kind(packet["publication"]) == auth.RESCUE
+        and packet["registration"] == registration
         and packet["publication"]["controller"]["payload"]["actor_id"] == actor,
         "REGISTRATION_MISMATCH",
         409,

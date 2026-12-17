@@ -116,16 +116,11 @@ final class WalletModel {
           species: species, publish: accepted, authorizeRenewals: renew, organization: organization)
         return (vault, account)
       }.value
-      let file = try Self.file(owner)
+      let file = try WalletFile.newLocation(handle: owner)
       try newVault.save(house, to: file)
       self.install(newVault, house, file)
       try await self.send(house)
     }
-  }
-
-  private static func file(_ owner: String) throws -> URL {
-    try WalletFile.directory().appendingPathComponent(
-      owner + "-" + UUID().uuidString.prefix(6) + ".staya")
   }
 
   private func install(_ vault: WalletFile, _ house: Household, _ url: URL) {
@@ -148,7 +143,7 @@ final class WalletModel {
         }
         return try WalletFile.open(Data(contentsOf: url), passphrase: password)
       }.value
-      let destination = importing ? try Self.file("restored") : url
+      let destination = importing ? try WalletFile.newLocation(handle: "restored") : url
       if importing { try key.save(house, to: destination) }
       self.install(key, house, destination)
       if !house.awaitingReceipt { try await self.refresh(house) }

@@ -11,7 +11,12 @@ def check(site, req):
     )
     group = auth.actor_name(req["org_name"])
     user = auth.actor_name(req["member_name"])
-    require(group.startswith("id/staya-o-") and user.startswith("id/staya-u-"), "AFFILIATION_INVALID")
+    require(
+        group != user
+        and group.startswith(("id/staya-o-", "staya/"))
+        and user.startswith(("id/staya-u-", "staya/")),
+        "AFFILIATION_INVALID",
+    )
     proof = req["proof"]
     fields(proof, ("head", "entry", "proof"))
     entry = proof["entry"]

@@ -151,7 +151,11 @@ def sponsor(req):
                 outputs.append({address: BUDGET / 100_000_000})
                 recipients[name] = {"program": script, "actor": hex64(item["actor"])}
             keys = req.get("seal_keys", [])
-            orgs = [n for n in recipients if n.startswith("id/staya-o-")]
+            orgs = [
+                n
+                for n in recipients
+                if n.startswith("id/staya-o-") or (n.startswith("staya/") and "seal_keys" in req)
+            ]
             require(
                 isinstance(keys, list)
                 and (

@@ -5,11 +5,13 @@ import Testing
 
 // Two wallets exchange only public intent files. Until the actual name spend,
 // the independently verified collar must continue to route to the old holder.
-@Test(.enabled(if: ProcessInfo.processInfo.environment["STAYA_FAMILY"] == "1"))
-func transferAndReopen() async throws {
+@Test(
+  .enabled(if: ProcessInfo.processInfo.environment["STAYA_FAMILY"] == "1"),
+  arguments: ["", "staya/"])
+func transferAndReopen(prefix: String) async throws {
   let network = WalletNetwork()
   let suffix = UUID().uuidString.prefix(7).lowercased()
-  let handle = "take-" + suffix
+  let handle = prefix + "take-" + suffix
   let oldFile = isolatedFile("incumbent")
   let newFile = isolatedFile("successor")
   defer {
@@ -20,7 +22,8 @@ func transferAndReopen() async throws {
   let newKey = try WalletFile(passphrase: UUID().uuidString)
   var seller = try await network.resume(
     Household(
-      handle: "old-" + suffix, display: "Kim", petHandle: "cat-" + suffix, petDisplay: "Sunny",
+      handle: "old-" + suffix, display: "Kim", petHandle: prefix + "cat-" + suffix,
+      petDisplay: "Sunny",
       species: "cat", publish: true, authorizeRenewals: true), vault: oldKey, file: oldFile)
   let recipient = try await network.resume(
     Household(

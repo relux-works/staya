@@ -179,7 +179,7 @@ extension Household {
   {
     guard consent else { throw IdentityError.noConsent }
     guard !awaitingReceipt, pet == nil, offer.terms.recipientActor == ownerID,
-      "id/staya-u-" + offer.recipient == ownerName
+      matchesPersonHandle(offer.recipient)
     else { throw LabError.denied }
     let card = try await offer.checked(at: site)
     guard let state = RescueState(rawValue: card.status) else { throw LabError.malformed }

@@ -60,7 +60,7 @@ public struct Extract: Codable, Sendable {
     guard type == "staya-lab-private-extract/1",
       (1...128).contains(purpose.unicodeScalars.count),
       !purpose.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-      recipient_name.wholeMatch(of: /id\/staya-u-[a-z0-9][a-z0-9-]{0,23}/) != nil,
+      ActorName.person.handle(recipient_name) != nil,
       recipient_epoch > 0, epoch > 0, revision > 0
     else { throw LabError.denied }
     for digest in [subject, registration, recipient, recipient_registration, key_sha256] {
@@ -76,7 +76,7 @@ public struct Extract: Codable, Sendable {
 
   func audienceKey(at site: Site, block: String) async throws -> String {
     let current = try await WalletNetwork().manager(
-      String(recipient_name.dropFirst("id/staya-u-".count)), from: site)
+      ActorName.person.requireHandle(recipient_name), from: site)
     guard current.block == block else { throw IdentityError.unavailable("TIP_CHANGED") }
     guard current.actor == recipient, current.epoch == recipient_epoch,
       current.registration == recipient_registration,

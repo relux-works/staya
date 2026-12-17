@@ -199,6 +199,7 @@ public struct Household: Codable, Sendable {
     var next = self
     next.species = species.precomposedStringWithCanonicalMapping
     var animal = try Identity(handle: handle, display: display, pet: true)
+    guard animal.name != owner.name else { throw IdentityError.conflict }
     let link = try animal.link(peer: owner.id, epoch: owner.epoch, direction: "subject")
     try animal.select(link)
     try next.owner.select(
@@ -244,6 +245,7 @@ public struct Household: Codable, Sendable {
         throw IdentityError.invalid("Enter a species.")
       }
       var animal = try Identity(handle: petHandle, display: petDisplay, pet: true)
+      guard animal.name != owner.name else { throw IdentityError.conflict }
       let link = try animal.link(peer: owner.id, epoch: owner.epoch, direction: "subject")
       try animal.select(link)
       try owner.select(

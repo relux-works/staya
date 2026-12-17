@@ -18,8 +18,10 @@ import Testing
 
 // Confirm a personally signed post through one relay and an opt-in copy at
 // the partner. The trace controls a disposable pair only.
-@Test(.enabled(if: ProcessInfo.processInfo.environment["STAYA_POSTING"] == "1"))
-func holderSignedPosts() async throws {
+@Test(
+  .enabled(if: ProcessInfo.processInfo.environment["STAYA_POSTING"] == "1"),
+  arguments: ["", "staya/"])
+func holderSignedPosts(prefix: String) async throws {
   let service = WalletNetwork()
   let feed = LabClient()
   let file = isolatedFile("posts")
@@ -28,7 +30,7 @@ func holderSignedPosts() async throws {
   let who = UUID().uuidString.prefix(7).lowercased()
   let user = try await service.resume(
     Household(
-      handle: "speaker-" + who, display: "Speaker",
+      handle: prefix + "speaker-" + who, display: "Speaker",
       publish: true, authorizeRenewals: true), vault: key, file: file)
   #expect(user.postKey == nil)
   #expect(throws: IdentityError.noConsent) { try user.setPosting(enabled: true, consent: false) }

@@ -14,7 +14,7 @@ struct CircleTicket: Codable, Sendable {
     guard member == identity.id, memberName == identity.name,
       memberRegistration == identity.registration?.txid,
       try inbox == identity.inboxKey,
-      issuerName.wholeMatch(of: /id\/staya-o-[a-z0-9][a-z0-9-]{0,23}/) != nil,
+      ActorName.organization.handle(issuerName) != nil,
       try entry.id() == entryID, entry["org_actor_id"]?.string == issuer,
       entry["member_actor_id"]?.string == member, entry["roles"] == ["member"],
       entry["member_controller_epoch"]?.integer == identity.epoch,
@@ -37,7 +37,7 @@ struct CircleTicket: Codable, Sendable {
 
   func activeIssuer(site: Site) async throws -> CircleProfile {
     let result: CircleProfile = try await WalletNetwork().call(
-      "circle/" + issuerName.dropFirst("id/staya-o-".count), site: site)
+      "circle/" + ActorName.organization.requireHandle(issuerName), site: site)
     guard result.actor == issuer, result.registration == registration, result.epoch == 1,
       result.name == issuerName,
       result.source == site.rawValue, result.reference == walletReference,
@@ -134,7 +134,7 @@ extension Household {
     (roster?.records ?? []).map { record in
       CircleListing(
         id: record.ticket.entryID,
-        handle: String(record.ticket.memberName.dropFirst("id/staya-u-".count)),
+        handle: ActorName.person.handle(record.ticket.memberName) ?? record.ticket.memberName,
         status: record.status)
     }
   }
@@ -186,7 +186,9 @@ extension Household {
 
   public func membershipFile(_ handle: String, site: Site = .am) async throws -> Data {
     guard !awaitingReceipt, let roster,
-      let record = roster.records.last(where: { $0.ticket.memberName == "id/staya-u-" + handle }),
+      let record = roster.records.last(where: {
+        $0.ticket.memberName == ActorName.person.registered(handle)
+      }),
       record.status != .withdrawn
     else { throw IdentityError.conflict }
     let member = try await WalletNetwork().manager(handle, from: site)
@@ -210,7 +212,9 @@ extension Household {
 
   public func confirmMember(_ handle: String, site: Site = .am) async throws -> Self {
     guard !awaitingReceipt, var list = roster,
-      let i = list.records.lastIndex(where: { $0.ticket.memberName == "id/staya-u-" + handle }),
+      let i = list.records.lastIndex(where: {
+        $0.ticket.memberName == ActorName.person.registered(handle)
+      }),
       list.records[i].status == .invited
     else { throw IdentityError.conflict }
     let t = list.records[i].ticket
@@ -238,7 +242,9 @@ extension Household {
   public func revokeMember(_ handle: String, consent: Bool) throws -> Self {
     guard consent else { throw IdentityError.noConsent }
     guard !awaitingReceipt, let roster,
-      let i = roster.records.lastIndex(where: { $0.ticket.memberName == "id/staya-u-" + handle }),
+      let i = roster.records.lastIndex(where: {
+        $0.ticket.memberName == ActorName.person.registered(handle)
+      }),
       roster.records[i].status != .withdrawn, roster.seals.indices.contains(i)
     else { throw IdentityError.conflict }
     let spend = try owner.sealKey(i).closeMemberSeal(roster.seals[i], returnTo: owner.l1(0))

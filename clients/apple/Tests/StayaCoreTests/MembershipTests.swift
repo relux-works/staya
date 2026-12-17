@@ -26,12 +26,15 @@ import Testing
 // Three independent wallets. No roster or masked seed in the public name
 // packet. The admission, unrelated refresh and seal spend are real regtest
 // observations checked via the pinned SealLink verifier by both operators.
-@Test(.enabled(if: ProcessInfo.processInfo.environment["STAYA_MEMBERS"] == "1"))
-func bilateralMembership() async throws {
+@Test(
+  .enabled(if: ProcessInfo.processInfo.environment["STAYA_MEMBERS"] == "1"),
+  arguments: ["", "staya/"])
+func bilateralMembership(prefix: String) async throws {
   let net = WalletNetwork()
   let suffix = UUID().uuidString.prefix(7).lowercased()
-  let org = "club-" + suffix
-  let amy = "amy-" + suffix
+  // Exercise both qualified names and a mixed legacy second member.
+  let org = prefix + "club-" + suffix
+  let amy = prefix + "amy-" + suffix
   let lee = "lee-" + suffix
   let a = isolatedFile("issuer")
   let b = isolatedFile("member")

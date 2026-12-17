@@ -20,7 +20,7 @@ import seallink_ref as sl  # noqa: E402
 import seallink_verifier as sv  # noqa: E402
 
 NETWORK = "namecoin:regtest"
-NAME = re.compile(r"id/staya-[upo]-[a-z0-9][a-z0-9-]{0,23}")
+NAME = re.compile(r"(?:id/staya-[upo]-|staya/)[a-z0-9][a-z0-9-]{0,23}")
 ORGANIZATION = "org.staya.circle/profile"
 PERSON = "org.staya.person/profile"
 RESCUE = "org.staya.pet/rescue"
@@ -51,6 +51,35 @@ def hex64(value):
 def actor_name(value):
     require(isinstance(value, str) and NAME.fullmatch(value), "NAME_VALUE_INVALID")
     return value
+
+
+def registered(handle, prefix):
+    """An explicit handle has no implicit legacy alias and no fallback."""
+    return actor_name(handle if handle.startswith("staya/") else prefix + handle)
+
+
+def profile_kind(pub):
+    """A shared namespace requires exactly one signed public profile.
+
+    The requesting role, spelling and human-readable display are not proof.
+    certs() verifies each envelope, body pin and selected tree below.
+    """
+    alias = actor_name(pub["name"])
+    for prefix, kind in (("id/staya-o-", ORGANIZATION), ("id/staya-p-", RESCUE), ("id/staya-u-", PERSON)):
+        if alias.startswith(prefix):
+            return kind
+    records = pub["records"]
+    require(isinstance(records, list) and 1 <= len(records) <= 32)
+    kinds = []
+    for record in records:
+        payload = record["envelope"]["payload"]
+        require(isinstance(payload, dict))
+        if payload.get("statement_kind") == "profile-section":
+            subject = payload["subject"]
+            if subject["section_kind"] in (PERSON, RESCUE, ORGANIZATION):
+                kinds.append(subject["section_kind"])
+    require(len(kinds) == 1, "PROFILE_MISMATCH")
+    return kinds[0]
 
 
 def verifier():
@@ -110,7 +139,8 @@ def certs(pub, *, check=False):
     require(sl.object_id(pub["roles"]) == cr["role_policies_sha256"], "CONTROLLER_CONTINUITY_INVALID")
     manifest = pub["manifest"]["payload"]
     check_subject(manifest, identity)
-    if name.startswith("id/staya-o-"):
+    kind = profile_kind(pub)
+    if kind == ORGANIZATION:
         head = pub.get("members_head")
         require(isinstance(head, dict) and head.get("set_kind") == "members", "MANIFEST_MISMATCH")
         check_subject(head, identity)
@@ -140,7 +170,7 @@ def certs(pub, *, check=False):
         s = p.get("subject", {})
         if transport:
             require(
-                name.startswith("id/staya-u-")
+                kind == PERSON
                 and "body" not in rec
                 and "seal" not in p
                 and p["transport"] == "nostr"
@@ -151,35 +181,27 @@ def certs(pub, *, check=False):
             )
         elif p["statement_kind"] == "profile-section":
             if s["section_kind"] in PRIVATE:
-                require(not name.startswith("id/staya-o-"))
-                expected = (
-                    "org.staya.pet/care" if name.startswith("id/staya-p-") else "org.staya.person/receiving"
-                )
+                require(kind != ORGANIZATION)
+                expected = "org.staya.pet/care" if kind == RESCUE else "org.staya.person/receiving"
                 require(s["section_kind"] == expected, "PROFILE_MISMATCH")
                 require(s["visibility"] == "private" and "body" not in rec and "locators" not in p)
             else:
-                section = (
-                    ORGANIZATION
-                    if name.startswith("id/staya-o-")
-                    else RESCUE
-                    if name.startswith("id/staya-p-")
-                    else PERSON
-                )
-                require(s["section_kind"] == section and s["visibility"] == "public" and "body" in rec)
+                require(s["section_kind"] == kind and s["visibility"] == "public" and "body" in rec)
                 require(p["body_sha256"] == sha(sl.jcs_encode(rec["body"])), "WIRE_VALUE")
                 from rescue import validate_body
 
-                validate_body(rec, name, identity)
+                validate_body(rec, name, identity, kind)
         else:
             require(p["statement_kind"] == "identity-link" and "body" not in rec)
             if s["relation"] == "member-of":
                 require(
-                    name.startswith("id/staya-u-")
-                    and s.get("roles") == ["member"]
-                    and s.get("member_entry_id") is not None
+                    kind == PERSON and s.get("roles") == ["member"] and s.get("member_entry_id") is not None
                 )
             else:
-                require(s["relation"] == "managed-by" and not name.startswith("id/staya-o-"))
+                require(s["relation"] == "managed-by" and kind != ORGANIZATION)
+                require(
+                    s["direction_role"] == ("subject" if kind == RESCUE else "manager"), "PROFILE_MISMATCH"
+                )
         scope = sv.scope_key_v2(p)
         key = "cert:" + scope
         require(key not in items, "MANIFEST_MISMATCH")
@@ -253,6 +275,7 @@ def validate_transition(pub, prior, output_program):
         require("prev_ctrl_id" not in p, "CONTROLLER_CONTINUITY_INVALID")
         return False
     old = prior["controller"]["payload"]
+    require(prior["name"] == pub["name"] and profile_kind(prior) == profile_kind(pub), "PROFILE_MISMATCH")
     if p == old:
         if "members_head" in prior:
             a, b = prior["members_head"], pub["members_head"]
@@ -263,7 +286,7 @@ def validate_transition(pub, prior, output_program):
         )
         return False
     require(
-        pub["name"].startswith("id/staya-p-")
+        profile_kind(pub) == RESCUE
         and pub["name"] == prior["name"]
         and all(p[k] == old[k] for k in ("network", "genesis", "created_at", "genesis_nonce", "actor_id"))
         and p.get("prev_ctrl_id") == sl.object_id(old)
@@ -502,7 +525,7 @@ class Subject:
     def private_section_proof(self):
         """Return a public inclusion or absence proof, without taking an opening as input."""
         section = (
-            "org.staya.pet/care" if self.name.startswith("id/staya-p-") else "org.staya.person/receiving"
+            "org.staya.pet/care" if profile_kind(self.publication) == RESCUE else "org.staya.person/receiving"
         )
         result = {
             "subject": self.summary(),
