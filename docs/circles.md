@@ -29,8 +29,21 @@ Withdrawal spends one dedicated seal using a native SegWit signature and a fixed
 | `GET lab/circle/{handle}` | Current public organization profile and selected roster head |
 | `POST lab/member` | Present one roster proof, verify member and issuer evidence, and check the active-chain seal |
 | `POST lab/seal-spend` | GE accepts the exact signed withdrawal and returns a repeatable receipt |
+| `POST lab/links` | Read the two current public profiles at a common observation and check selected statements without issuing or changing membership |
 | `POST lab/fund` | GE supports a separate, explicit organizational funding request |
 
 The submitting client reconstructs the issuer's selected root and the 34-step path. The operator observes both subjects and the outpoint against its local full node and the comparison node. It applies `verify_statement_v2` with current selection and `verify_set_entry_v2` under a site-specific `FencedJournalV2`. The member journal stores accepted manifest heads. It stores no full roster, opening salt or grant. A separate local witness records the committed hash and position. Under an exclusive lock the operator replays the store, checks the previous witness, persists the next store and advances the witness. A single verified outstanding write can complete after a stop. An invalid prefix fails closed. Both files share the same host and cannot establish external rollback resistance.
 
 Run `sh tools/check-identity.sh`. Swift Testing uses real disposable registrations, distinct deposits, two operators and one individual spend. It checks rejected disclosures, mismatched paths, multiple recipients, repeat requests, the closure result, another member's survival, re-entry, journal restart and an intentionally damaged isolated commitment. It performs no graphical tests.
+
+## Public declarations
+
+A signed declaration is a separate public action. The person can choose **Public identity links** in Wallet, enter a circle handle, inspect the selected organization and publish a `member-of` statement. Use the exact handle originally entered for each account. A bare handle and a `staya/` name are different records.
+
+An organization can use **Check an applicant** with the person's handle. Nothing is added to the roster. The declaration carries the peer actor and epoch only. The organization can issue an invitation under the normal policy. The person must explicitly accept the specific entry before the issuer can confirm it. Acceptance replaces the earlier statement and binds its new entry ID. Check the membership presentation separately for the current role, seal and inclusion. The public link reader never returns an entitlement.
+
+For two personal accounts choose **Shared control**. Publish from the first account, open the other encrypted wallet and check the first handle. The second account can sign its own reciprocal statement. The reader shows a two-sided claim only while both current selections point to one another at the observed epochs. The underlying keys, private disclosures, posting rights, grants and memberships remain independent. A shared-control assertion does not verify a legal identity.
+
+Each public change spends a regular name update. Withdraw a local statement by its exact ID even if the other actor becomes unreachable. A stale local statement cannot remove a subsequent entry-linked acceptance. Earlier data can persist in public history.
+
+The roles follow [Staya community rules STY-ORG-004 and STY-ORG-010](https://github.com/relux-works/staya-spec/blob/5d4ab477066bdffa279f3b84aa8aa280fe525726/spec/02-communities.md) and [SealLink SPEC-03](https://github.com/relux-works/seallink-spec/blob/7af01e2070c80dcd2feb7f4f96972f3d6ebf960d/spec/SPEC-03-identity-and-custody.md). Run `sh tools/check-identity.sh` for `independentDeclarations` and `linkedAccounts`. The cases use real regtest names and different wallets, exercise withdrawal and replacement and reject a role mismatch, self-link, missing consent and premature confirmation.

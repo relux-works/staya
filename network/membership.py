@@ -2,7 +2,54 @@
 
 import authority as auth
 import member_journal
+from chain import observe
 from authority import fields, hex64, require, sl
+
+
+def selected_link(actor, peer, relation):
+    for record, cert in actor.records:
+        env = record["envelope"]
+        subject = env["payload"].get("subject", {})
+        if subject.get("relation") != relation or subject.get("peer_actor_id") != peer.actor:
+            continue
+        require(subject["peer_controller_epoch"] == peer.epoch, "PROFILE_MISMATCH")
+        auth.checked(
+            actor.verifier.verify_statement_v2(
+                env, actor.name, actor.chain, actor.bundle, cert_proof=cert, require_current_cert=True
+            )
+        )
+        return sl.object_id(env["payload"])
+    return None
+
+
+def links(site, req):
+    """Current public declarations only. This path never opens a roster or applies a grant."""
+    fields(req, ("person", "other", "relation"))
+    name = auth.actor_name(req["person"])
+    other = auth.actor_name(req["other"])
+    relation = req["relation"]
+    require(relation in ("member-of", "same-controller") and name != other, "PROFILE_MISMATCH")
+    chain = auth.observe_view(site, [name, other])
+    subject = auth.Subject(site, name, chain)
+    target = auth.Subject(site, other, chain)
+    expected = auth.ORGANIZATION if relation == "member-of" else auth.PERSON
+    require(
+        subject.actor != target.actor
+        and auth.profile_kind(subject.publication) == auth.PERSON
+        and auth.profile_kind(target.publication) == expected,
+        "PROFILE_MISMATCH",
+    )
+    subject.selected(auth.PERSON)
+    target.selected(expected)
+    left = selected_link(subject, target, relation)
+    right = selected_link(target, subject, relation) if relation == "same-controller" else None
+    observed, _ = observe(site)
+    require(observed["block_hash"] == chain.tip_hash, "TIP_CHANGED", 503)
+    return dict(
+        person=dict(summary=subject.summary(), publication=subject.publication, statement=left),
+        other=dict(summary=target.summary(), publication=target.publication, statement=right),
+        observation=observed,
+    )
 
 
 def check(site, req):
@@ -51,7 +98,7 @@ def check(site, req):
             continue
         require(
             relation["peer_controller_epoch"] == issuer.epoch
-            and relation["member_entry_id"] == ident
+            and relation.get("member_entry_id") == ident
             and sl.object_id(p) == req["statement_id"],
             "AFFILIATION_INVALID",
         )

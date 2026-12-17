@@ -205,10 +205,16 @@ def certs(pub, *, check=False):
                 validate_body(rec, name, identity, kind)
         else:
             require(p["statement_kind"] == "identity-link" and "body" not in rec)
-            if s["relation"] == "member-of":
+            if s["relation"] in ("member-of", "same-controller"):
                 require(
-                    kind == PERSON and s.get("roles") == ["member"] and s.get("member_entry_id") is not None
+                    kind == PERSON and s["peer_actor_id"] != identity["actor_id"] and "seal" not in p,
+                    "PROFILE_MISMATCH",
                 )
+                plain = {"relation", "peer_actor_id", "peer_controller_epoch"}
+                if s["relation"] == "member-of" and "member_entry_id" in s:
+                    require(set(s) == plain | {"roles", "member_entry_id"} and s.get("roles") == ["member"])
+                else:
+                    require(set(s) == plain, "PROFILE_MISMATCH")
             else:
                 require(s["relation"] == "managed-by" and kind != ORGANIZATION)
                 require(

@@ -84,6 +84,8 @@ def run(site):
                     return self.reply(200, sightings.receive(site, req))
                 if self.path == base + "lab/member":
                     return self.reply(200, membership.check(site, req))
+                if self.path == base + "lab/links":
+                    return self.reply(200, membership.links(site, req))
                 if self.path == base + "lab/seal-spend" and site == "ge":
                     return self.reply(200, enrollment.spend_seal(req))
                 if self.path == base + "lab/inbox":

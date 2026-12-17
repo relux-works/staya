@@ -300,6 +300,7 @@ struct WalletView: View {
       }
     }
     if !family.awaitingReceipt {
+      LinkSection(family: family).id(family.manifestRevision)
       MembershipSection(family: family).id(family.reader.partition)
     }
     if !family.isOrganization && (!family.awaitingReceipt || family.transferResponse != nil) {

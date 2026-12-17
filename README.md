@@ -6,6 +6,8 @@ One reader, two communities, replaceable operators. Start with a neighborhood in
 
 ## Wallet and rescue pilot
 
+Publish a [declaration of membership or a shared-control link](docs/circles.md#public-declarations). Checking a declaration uses the two selected manifests. Actual membership still requires the organization's authenticated roster and the member's exact acceptance.
+
 Both local relays can deliver an opt-in [SealLink manifest over Nostr](docs/publishing.md#discover-a-signed-manifest). The reader verifies the discovery key in the actual name transaction and checks the signed envelope received in kind 30079.
 
 Registration can use the lab sponsor or a [holder-paid regtest output](docs/identity-lab.md#paying-with-test-coins). The second path verifies a deposit at a new wallet address, signs the allocation locally and uses no sponsor payment. It remains limited to the private chain.
